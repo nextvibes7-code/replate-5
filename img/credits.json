@@ -1,0 +1,872 @@
+{
+"i/tomato": {
+"file": "Tomato_je.jpg",
+"artist": "Softeis",
+"license": "CC BY-SA 3.0"
+},
+"i/onion": {
+"file": "Mixed_onions.jpg",
+"artist": "Colin",
+"license": "CC BY-SA 3.0"
+},
+"i/potato": {
+"file": "Patates.jpg",
+"artist": "Scott Bauer, USDA ARS",
+"license": "Public domain"
+},
+"i/carrot": {
+"file": "Vegetable-Carrot-Bundle-wStalks.jpg",
+"artist": "Evan-Amos",
+"license": "Public domain"
+},
+"i/spinach": {
+"file": "Spinach leaves.jpg",
+"artist": "Nillerdk",
+"license": "CC BY 3.0"
+},
+"i/cauliflower": {
+"file": "Chou-fleur_02.jpg",
+"artist": "Coyau",
+"license": "CC BY-SA 3.0"
+},
+"i/okra": {
+"file": "Okra or Derere.jpg",
+"artist": "Shark2025",
+"license": "CC BY-SA 4.0"
+},
+"i/eggplant": {
+"file": "Solanum_melongena_24_08_2012_(1).JPG",
+"artist": "Joydeep",
+"license": "CC BY-SA 3.0"
+},
+"i/bell_pepper": {
+"file": "Green-Yellow-Red-Pepper-2009.jpg",
+"artist": "Kham Tran - www.khamtran.com",
+"license": "CC BY-SA 3.0"
+},
+"i/green_peas": {
+"file": "India - Varanasi green peas - 2714.jpg",
+"artist": "Jorge Royan",
+"license": "CC BY-SA 3.0"
+},
+"i/cucumber": {
+"file": "ARS_cucumber.jpg",
+"artist": "Stephen Ausmus, USDA ARS",
+"license": "Public domain"
+},
+"i/bottle_gourd": {
+"file": "Fresh Bottle Gourd (Lauki) from Home Garden.jpg",
+"artist": "MohitSinghRazput",
+"license": "CC BY-SA 4.0"
+},
+"i/sweet_potato": {
+"file": "Ipomoea_batatas_006.JPG",
+"artist": "Llez",
+"license": "CC BY-SA 3.0"
+},
+"i/cabbage": {
+"file": "Cabbage_and_cross_section_on_white.jpg",
+"artist": "fir0002  flagstaffotos [at] gmail.com\n\t\tCanon 20D + Sigma 150mm f/2.8",
+"license": "GFDL 1.2"
+},
+"i/beetroot": {
+"file": "Detroitdarkredbeets.png",
+"artist": "BriannaWalther",
+"license": "CC BY-SA 3.0"
+},
+"i/green_chilli": {
+"file": "Chilli Peppers, greengrocers display, Redruth, Cornwall - October 2022.jpg",
+"artist": "Mutney",
+"license": "CC BY-SA 4.0"
+},
+"i/garlic": {
+"file": "Garlic bulbs and cloves.jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/ginger": {
+"file": "Ginger rhizome.jpg",
+"artist": "Mk2010",
+"license": "CC BY-SA 4.0"
+},
+"i/lemon": {
+"file": "P1030323.JPG",
+"artist": "Elena Chochkova",
+"license": "CC BY-SA 4.0"
+},
+"i/zucchini": {
+"file": "CSA-Striped-Zucchini.jpg",
+"artist": "Evan-Amos",
+"license": "Public domain"
+},
+"i/pumpkin": {
+"file": "FrenchMarketPumpkinsB.jpg",
+"artist": "Infrogmation of New Orleans",
+"license": "CC BY-SA 3.0"
+},
+"i/banana": {
+"file": "Bananavarieties.jpg",
+"artist": "TimothyPilgrim",
+"license": "CC BY-SA 3.0"
+},
+"i/apple": {
+"file": "Pink_lady_and_cross_section.jpg",
+"artist": "fir0002  flagstaffotos [at] gmail.com\n\t\tCanon 20D + Sigma 150mm f/2.8",
+"license": "GFDL 1.2"
+},
+"i/mango": {
+"file": "Mangos_-_single_and_halved.jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/dates": {
+"file": "Palm Magehul.jpg",
+"artist": "ד\"ר יעל ויילר ישראל ,יעל י",
+"license": "CC BY-SA 3.0"
+},
+"i/pomegranate": {
+"file": "Pomegranate_Juice_(2019).jpg",
+"artist": "Augustus Binu : flickr",
+"license": "CC BY-SA 3.0"
+},
+"i/guava": {
+"file": "Guava_pink_fruit.jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/papaya": {
+"file": "Halved papayas.jpg",
+"artist": "Jburgos",
+"license": "CC BY-SA 4.0"
+},
+"i/orange": {
+"file": "Oranges_-_whole-halved-segment.jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/coconut": {
+"file": "Kokosnuss-Coconut.jpg",
+"artist": "Robert Wetzlmayr",
+"license": "Public domain"
+},
+"i/raisins": {
+"file": "Raisins_01.jpg",
+"artist": "Paweł Kuźniar (Jojo_1, Jojo)",
+"license": "CC BY-SA 3.0"
+},
+"i/fig": {
+"file": "Dried figs (2).jpg",
+"artist": "Fumikas Sagisavas",
+"license": "CC0"
+},
+"i/basmati_rice": {
+"file": "Khyma_and_Basmati_rice.jpg",
+"artist": "nagualdesign",
+"license": "CC BY-SA 3.0"
+},
+"i/atta": {
+"file": "Atta_flour.jpg",
+"artist": "Nga Ahorangi",
+"license": "CC BY-SA 4.0"
+},
+"i/oats": {
+"file": "Rolled_oats.jpg",
+"artist": "en:user:Hankwang",
+"license": "Public domain"
+},
+"i/semolina": {
+"file": "Sa_semolina_far.jpg",
+"artist": "Sanjay ach",
+"license": "CC BY-SA 3.0"
+},
+"i/vermicelli": {
+"file": "Shevaya or Seviyan or Vermicelli Kheer with dryfruits.jpg",
+"artist": "Madhura Vaze",
+"license": "CC BY-SA 4.0"
+},
+"i/chickpeas": {
+"file": "Dried chickpeas for sale - market in Israel.jpg",
+"artist": "Danielrosehill",
+"license": "CC BY 4.0"
+},
+"i/moong_dal": {
+"file": "Mung_beans_(Vigna_radiata).jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/masoor_dal": {
+"file": "3_types_of_lentil.png",
+"artist": "User:Justinc",
+"license": "CC BY-SA 2.5"
+},
+"i/rajma": {
+"file": "Red_Rajma_BNC.jpg",
+"artist": "Prathyush Thomas",
+"license": "GFDL 1.2"
+},
+"i/besan": {
+"file": "Gram_flour_AvL.jpg",
+"artist": "AlexanderVanLoon",
+"license": "CC BY-SA 3.0"
+},
+"i/poha": {
+"file": "Poha.jpg",
+"artist": "Sanjay Acharya, aka Sanjay ach at en.wikipedia",
+"license": "CC BY-SA 3.0"
+},
+"i/ragi": {
+"file": "Food grain finger millet.jpg",
+"artist": "Sengai Podhuvan",
+"license": "CC BY-SA 3.0"
+},
+"i/quinoa": {
+"file": "Quinoa closeup.jpg",
+"artist": "Pom²",
+"license": "CC BY-SA 3.0"
+},
+"i/khubz": {
+"file": "Pita_Bread.jpg",
+"artist": "Azure Dragon of the East",
+"license": "CC BY-SA 3.0"
+},
+"i/bulgur": {
+"file": "Bulgur.jpg",
+"artist": "Myself",
+"license": "CC BY-SA 3.0"
+},
+"i/bread": {
+"file": "Fresh made bread 05.jpg",
+"artist": "FranHogan",
+"license": "CC BY-SA 4.0"
+},
+"i/turmeric": {
+"file": "Curcuma longa roots.jpg",
+"artist": "Simon A. Eugster",
+"license": "CC BY-SA 3.0"
+},
+"i/cumin": {
+"file": "Seeds of Cumin.jpg",
+"artist": "Sanjay Acharya",
+"license": "CC BY-SA 4.0"
+},
+"i/cardamom": {
+"file": "02017_0119_Kardamom,_Winter_in_den_Beskiden.jpg",
+"artist": "Silar",
+"license": "CC BY-SA 4.0"
+},
+"i/saffron": {
+"file": "Saffron_-_premium_spice.jpg",
+"artist": "Shaharbano",
+"license": "CC BY 4.0"
+},
+"i/cinnamon": {
+"file": "Cinnamomum_verum_spices.jpg",
+"artist": "Simon A. Eugster",
+"license": "CC BY-SA 3.0"
+},
+"i/black_pepper": {
+"file": "Black peppercorns gn.jpg",
+"artist": "Gnangcomapp",
+"license": "CC BY-SA 4.0"
+},
+"i/cloves": {
+"file": "2023 Goździki.jpg",
+"artist": "Jacek Halicki",
+"license": "CC BY-SA 4.0"
+},
+"i/mustard_seeds": {
+"file": "Mustard.png",
+"artist": "Novalis at en.wikipedia",
+"license": "CC BY-SA 3.0"
+},
+"i/dried_lime": {
+"file": "Loomi_at_market_in_Bahrain.JPG",
+"artist": "Theinfo",
+"license": "CC BY 3.0"
+},
+"i/garam_masala": {
+"file": "Garammasalaphoto.jpg",
+"artist": "Badagnani",
+"license": "CC BY 3.0"
+},
+"i/chilli_powder": {
+"file": "BolivianChilePowder2.JPG",
+"artist": "User JoeCarrasco on en.wikipedia",
+"license": "CC BY-SA 3.0"
+},
+"i/curry_leaves": {
+"file": "Fresh curry leaves.jpg",
+"artist": "Nithyashree Balasupramaniyan",
+"license": "CC0"
+},
+"i/coriander": {
+"file": "Bunches of coriander leaves.jpg",
+"artist": "Kpsudeep",
+"license": "CC BY-SA 4.0"
+},
+"i/mint": {
+"file": "Fresh Mint leaves.jpg",
+"artist": "Mangosapiens",
+"license": "CC BY-SA 4.0"
+},
+"i/fenugreek": {
+"file": "Washed fenugreek leaves for cooking methi-chadachadi.jpg",
+"artist": "Subhashish Panigrahi",
+"license": "CC BY-SA 4.0"
+},
+"i/milk": {
+"file": "Glass_of_Milk_(33657535532).jpg",
+"artist": "NIAID",
+"license": "CC BY 2.0"
+},
+"i/yoghurt": {
+"file": "Joghurt.jpg",
+"artist": "No machine-readable author provided. Rainer Zenz assumed (based on copyright cla",
+"license": "CC BY-SA 3.0"
+},
+"i/paneer": {
+"file": "Panir_Paneer_Indian_cheese_fresh.jpg",
+"artist": "Sonja Pauen - Stanhopea",
+"license": "CC BY 2.0 de"
+},
+"i/ghee": {
+"file": "Ghee 2.jpg",
+"artist": "Gaurav Dhwaj Khadka",
+"license": "CC BY-SA 4.0"
+},
+"i/egg": {
+"file": "Eggs in basket 2020 G1.jpg",
+"artist": "George Chernilevsky",
+"license": "CC BY-SA 4.0"
+},
+"i/labneh": {
+"file": "Labneh01.jpg",
+"artist": "No machine-readable author provided. Omernos~commonswiki assumed (based on copyr",
+"license": "Public domain"
+},
+"i/chicken": {
+"file": "Raw chicken slices.jpg",
+"artist": "kakyusei",
+"license": "CC0"
+},
+"i/fish": {
+"file": "Pangasius meat.jpg",
+"artist": "Brücke-Osteuropa",
+"license": "CC0"
+},
+"i/prawns": {
+"file": "Prawn raw cleaned 2021b.jpg",
+"artist": "Vis M",
+"license": "CC BY-SA 4.0"
+},
+"i/olive_oil": {
+"file": "Oliven_V1.jpg",
+"artist": "Poyraz 72",
+"license": "CC BY-SA 4.0"
+},
+"i/honey": {
+"file": "Runny_hunny.jpg",
+"artist": "Scott Bauer, USDA ARS",
+"license": "Public domain"
+},
+"i/almonds": {
+"file": "Almonds_-_in_shell,_shell_cracked_open,_shelled,_blanched.jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/cashews": {
+"file": "Roasted Cashew Nuts (52746470588).jpg",
+"artist": "Choo Yut Shing from Singapore, Singapore",
+"license": "CC BY 2.0"
+},
+"i/tahini": {
+"file": "Tahina.JPG",
+"artist": "Gilabrand",
+"license": "CC BY-SA 3.0"
+},
+"i/date_syrup": {
+"file": "Rub-libyan-syrup.JPG",
+"artist": "w:en:User:Hakeem.gadi",
+"license": "CC BY-SA 3.0"
+},
+"i/jaggery": {
+"file": "Sa-indian-gud.jpg",
+"artist": "Sanjay ach",
+"license": "CC BY-SA 3.0"
+},
+"i/peanuts": {
+"file": "Roasted Peanuts with shell.jpg",
+"artist": "Sanjay Acharya",
+"license": "CC BY-SA 4.0"
+},
+"i/pistachio": {
+"file": "Pistachio_vera.jpg",
+"artist": "THOR",
+"license": "CC BY 2.0"
+},
+"i/tamarind": {
+"file": "Tamarind Pods at Bakin Dogo Market, Kaduna North.jpg",
+"artist": "Samsule2",
+"license": "CC BY-SA 4.0"
+},
+"i/coconut_milk": {
+"file": "Cononut_milk.JPG",
+"artist": "S Sepp",
+"license": "CC BY-SA 3.0"
+},
+"i/tofu": {
+"file": "Japanese_SilkyTofu_(Kinugoshi_Tofu).JPG",
+"artist": "DryPot",
+"license": "CC BY-SA 3.0"
+},
+"i/walnuts": {
+"file": "Walnuts_-_whole_and_open_with_halved_kernel.jpg",
+"artist": "Ivar Leidus",
+"license": "CC BY-SA 4.0"
+},
+"i/flaxseed": {
+"file": "Linum usitatissimum (linseed) in jar.jpg",
+"artist": "Guglani",
+"license": "CC0"
+},
+"i/chia": {
+"file": "Semillas de Chía.jpg",
+"artist": "Magister Mathematicae",
+"license": "CC BY-SA 3.0"
+},
+"d/masala_dosa": {
+"file": "Masala_Dosa_2023.jpg",
+"artist": "Yakshitha",
+"license": "CC BY-SA 4.0"
+},
+"d/upma": {
+"file": "A_photo_of_Upma.jpg",
+"artist": "Thamizhpparithi Maari",
+"license": "CC BY-SA 4.0"
+},
+"d/poha_dish": {
+"file": "Kanda Poha-Diu-DSC003.jpg",
+"artist": "Mahi Gajwani",
+"license": "CC BY-SA 4.0"
+},
+"d/dal_tadka": {
+"file": "Dal Tadka-Delhi.jpg",
+"artist": "AugustineKajur",
+"license": "CC BY-SA 4.0"
+},
+"d/sambar": {
+"file": "Pumpkin_sambar.JPG",
+"artist": "Kalaiselvi Murugesan",
+"license": "CC BY-SA 4.0"
+},
+"d/rajma_chawal": {
+"file": "Rajma_Masala_(32081557778).jpg",
+"artist": "Gaurav Nemade",
+"license": "CC BY-SA 2.0"
+},
+"d/chana_masala": {
+"file": "Chana_masala.jpg",
+"artist": "Simon Law (sfllaw) from Montréal, QC, Canada",
+"license": "CC BY-SA 2.0"
+},
+"d/palak_paneer": {
+"file": "Palakpaneer_Rayagada_Odisha_0009.jpg",
+"artist": "Lopanayak",
+"license": "CC BY-SA 4.0"
+},
+"d/paneer_tikka": {
+"file": "Paneer_tikka.jpg",
+"artist": "Meghana Mohanty",
+"license": "CC BY-SA 4.0"
+},
+"d/chicken_tikka": {
+"file": "Tandoorimumbai.jpg",
+"artist": "kspoddar",
+"license": "CC BY-SA 2.0"
+},
+"d/tandoori_chicken": {
+"file": "Chickentandoori.jpg",
+"artist": "kspoddar",
+"license": "CC BY-SA 2.0"
+},
+"d/biryani": {
+"file": "Hyderabadi_Chicken_Biryani.jpg",
+"artist": "Garrett Ziegler from New York, United States",
+"license": "CC BY 2.0"
+},
+"d/veg_pulao": {
+"file": "Veg pulao, self-cooked, Roing, Arunachal Pradesh, jpg.0002.jpg",
+"artist": "Abhi881991",
+"license": "CC BY-SA 4.0"
+},
+"d/lemon_rice": {
+"file": "Chitranna_and_Payasa.jpg",
+"artist": "Radhikapavan",
+"license": "CC BY-SA 4.0"
+},
+"d/curd_rice": {
+"file": "Curd_Rice.jpg",
+"artist": "Sudharshan Shanmugasundaram",
+"license": "CC BY-SA 4.0"
+},
+"d/chapati": {
+"file": "2_Chapati_warm_and_ready_to_be_eaten.jpg",
+"artist": "KittyKaht from Hong Kong, Hong Kong",
+"license": "CC BY-SA 2.0"
+},
+"d/paratha": {
+"file": "Triangle_paratha_(cropped).JPG",
+"artist": "Nithyasrm",
+"license": "CC BY-SA 4.0"
+},
+"d/appam": {
+"file": "Appam_-_அப்பம்.jpg",
+"artist": "VinPrasad",
+"license": "CC BY-SA 4.0"
+},
+"d/puttu": {
+"file": "Puttu_(Rice_Flour_steamed_cake).jpg",
+"artist": "Mathew Jibin",
+"license": "CC BY-SA 4.0"
+},
+"d/uttapam": {
+"file": "Mini_Uttappam.jpg",
+"artist": "Ramesh NG",
+"license": "CC BY-SA 2.0"
+},
+"d/pongal": {
+"file": "Ven_pongal_with_sambar_and_chutney.jpg",
+"artist": "Shafana jasmine",
+"license": "CC BY-SA 4.0"
+},
+"d/avial": {
+"file": "Ayiyal.jpg",
+"artist": "Samphotography",
+"license": "CC BY-SA 4.0"
+},
+"d/fish_curry": {
+"file": "Meen curry 2.JPG",
+"artist": "Kalakki at Malayalam Wikipedia",
+"license": "CC BY-SA 2.5"
+},
+"d/rogan_josh": {
+"file": "Rogan_Josh_Kashmiri.jpg",
+"artist": "Spice Eats",
+"license": "CC BY 3.0"
+},
+"d/aloo_gobi": {
+"file": "Aloo gobi.jpg",
+"artist": "Unknown",
+"license": "CC BY-SA 2.0"
+},
+"d/bhindi_masala": {
+"file": "Bhindi Masala.jpg",
+"artist": "Monali.mishra",
+"license": "CC BY-SA 4.0"
+},
+"d/baingan_bharta": {
+"file": "Baigan_Bharta_from_Nagpur.JPG",
+"artist": "Dheerajk88",
+"license": "CC BY-SA 4.0"
+},
+"d/raita": {
+"file": "Cucumber-raita.jpg",
+"artist": "Sonia Goyal",
+"license": "CC BY-SA 2.0"
+},
+"d/kheer": {
+"file": "Kheer.jpg",
+"artist": "stu spivack",
+"license": "CC BY-SA 2.0"
+},
+"d/gajar_halwa": {
+"file": "Cuisine_(268)_44.jpg",
+"artist": "AmanAgrahari01",
+"license": "CC BY-SA 4.0"
+},
+"d/shrikhand": {
+"file": "Shrikhand_london_kastoori.jpg",
+"artist": "Secretlondon",
+"license": "CC BY-SA 3.0"
+},
+"d/lassi": {
+"file": "Salt_lassi.jpg",
+"artist": "Raksanand",
+"license": "CC BY-SA 4.0"
+},
+"d/chaas": {
+"file": "Buttermilk glass (cropped).jpg",
+"artist": "Dr. Satish Upalkar",
+"license": "CC BY-SA 4.0"
+},
+"d/pesarattu": {
+"file": "Pesarattu.jpg",
+"artist": "Ryallabandi at en.wikipedia",
+"license": "CC BY-SA 3.0"
+},
+"d/besan_chilla": {
+"file": "Chilla besan.JPG",
+"artist": "Kamalsahansi",
+"license": "CC BY-SA 4.0"
+},
+"d/rasam": {
+"file": "Pineapple Rasam India.jpg",
+"artist": "Divya Kudua",
+"license": "CC BY 2.0"
+},
+"d/egg_bhurji": {
+"file": "Spicy_egg_bhurji_@_the_eggfactory.jpg",
+"artist": "Praveen from Bangalore, India",
+"license": "CC BY 2.0"
+},
+"d/ragi_mudde": {
+"file": "RAGI_MUDDE.JPG",
+"artist": "Vsigamany",
+"license": "CC BY-SA 4.0"
+},
+"d/daliya": {
+"file": "Zucchini-corn-dalia-recipe.jpg",
+"artist": "Vivekpat30",
+"license": "CC BY-SA 4.0"
+},
+"d/bhel": {
+"file": "Behael_Puri_(6105489342).jpg",
+"artist": "Barry Pousman from New York, NY",
+"license": "CC BY 2.0"
+},
+"d/kosambari": {
+"file": "Cucumber_kosambri.jpg",
+"artist": "Pamri",
+"license": "Public domain"
+},
+"d/ishtu": {
+"file": "Kerala Sambar.jpg",
+"artist": "Samphotography",
+"license": "CC BY-SA 4.0"
+},
+"d/dal_makhani": {
+"file": "Punjabi_style_Dal_Makhani.jpg",
+"artist": "Radhikamprabhu82",
+"license": "CC BY-SA 4.0"
+},
+"d/kadhi": {
+"file": "Kadhi_Pakora.jpg",
+"artist": "Ams4wiki",
+"license": "CC BY-SA 4.0"
+},
+"d/thepla": {
+"file": "Thepla_main.jpg",
+"artist": "Rocky231293",
+"license": "CC BY-SA 4.0"
+},
+"d/moong_salad": {
+"file": "Sprouted Moong Salad.JPG",
+"artist": "Abhijit Patil",
+"license": "CC BY-SA 4.0"
+},
+"d/oats_porridge": {
+"file": "Oatmeal porridge 1-minute with additional ingredients.jpg",
+"artist": "UserTwoSix",
+"license": "CC BY-SA 4.0"
+},
+"d/fruit_chaat": {
+"file": "Fruit chaat with ice-cream.jpg",
+"artist": "Shreya13jain",
+"license": "CC BY-SA 4.0"
+},
+"d/grilled_fish": {
+"file": "Seafood in Spain - Gran Canaria grilled fish and seafood plate.jpg",
+"artist": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+"license": "CC BY 3.0"
+},
+"d/machboos": {
+"file": "Kabsa.jpg",
+"artist": "Basel15 at en.wikipedia",
+"license": "Public domain"
+},
+"d/harees": {
+"file": "Armenian_Harisa.JPG",
+"artist": "Ketone16",
+"license": "CC BY-SA 4.0"
+},
+"d/luqaimat": {
+"file": "Sam'dan_lokma_tatlisi.jpg",
+"artist": "elif ayse",
+"license": "CC BY 2.0"
+},
+"d/balaleet": {
+"file": "Homemade_Balaleet,_2023.jpg",
+"artist": "Mohamed Toorani",
+"license": "CC BY-SA 4.0"
+},
+"d/thareed": {
+"file": "ثريد مع فتات خبز.jpg",
+"artist": "Mustafa Al-Elq",
+"license": "CC BY-SA 4.0"
+},
+"d/kabsa": {
+"file": "Machboos_(cropped).JPG",
+"artist": "Miansari66",
+"license": "CC0"
+},
+"d/mandi": {
+"file": "Mandi_pit_from_inside.jpg",
+"artist": "Donpapa",
+"license": "CC BY-SA 4.0"
+},
+"d/fattoush": {
+"file": "Fattoush_mixed-salad.jpg",
+"artist": "Arousing Appetites",
+"license": "CC BY-SA 3.0"
+},
+"d/tabbouleh": {
+"file": "Tabouleh_1.JPG",
+"artist": "Miansari66",
+"license": "CC0"
+},
+"d/hummus": {
+"file": "Lebanese_style_hummus.jpg",
+"artist": "Beyrouthhh at English Wikipedia",
+"license": "CC BY 3.0"
+},
+"d/falafel": {
+"file": "Falafels_2.jpg",
+"artist": "Popo le Chien",
+"license": "CC BY-SA 3.0"
+},
+"d/shawarma": {
+"file": "Shawarma_2.jpg",
+"artist": "Vis M",
+"license": "CC BY-SA 4.0"
+},
+"d/shakshuka": {
+"file": "Shakshuka_by_Calliopejen1.jpg",
+"artist": "Calliopejen1",
+"license": "CC BY-SA 3.0"
+},
+"d/ful_medames": {
+"file": "Ful_medames_(arabic_meal).jpg",
+"artist": "Abdullah Geelah",
+"license": "CC BY-SA 3.0"
+},
+"d/baba_ghanoush": {
+"file": "Baba_Ganoush_05of05_(8735238183).jpg",
+"artist": "Breville USA",
+"license": "CC BY 2.0"
+},
+"d/kunafa": {
+"file": "Künefe.jpg",
+"artist": "elif ayse",
+"license": "CC BY 2.0"
+},
+"d/umm_ali": {
+"file": "Umm_Ali.JPG",
+"artist": "Miansari66",
+"license": "CC0"
+},
+"d/shish_tawook": {
+"file": "Tavuk_Şiş.jpg",
+"artist": "Garrett Ziegler",
+"license": "CC BY-SA 4.0"
+},
+"d/manakish": {
+"file": "Zaatar_Mankousheh.jpg",
+"artist": "Elie.ghob",
+"license": "CC BY-SA 4.0"
+},
+"d/kofta": {
+"file": "Koofteh_tabrizi.jpg",
+"artist": "Fabienkhan",
+"license": "CC BY-SA 2.5"
+},
+"d/fatayer": {
+"file": "Fatayer.jpg",
+"artist": "Joe Foodie",
+"license": "CC BY 2.0"
+},
+"d/muhammara": {
+"file": "Tanoreen_muhammara.jpg",
+"artist": "Krista",
+"license": "CC BY 2.0"
+},
+"d/grilled_halloumi": {
+"file": "Grilled Halloumi.jpg",
+"artist": "Hmioannou",
+"license": "CC BY 3.0"
+},
+"d/date_plate": {
+"file": "Arabic coffee with dates.jpg",
+"artist": "Slywire",
+"license": "CC BY-SA 4.0"
+},
+"i/cooked_rice": {
+"file": "Steamed rice in bowl 01.jpg",
+"artist": "Anna Frodesiak",
+"license": "CC0"
+},
+"i/rose_water": {
+"file": "Golab_being_make_in_Meymand_-_Fars_21.jpg",
+"artist": "Hossein Khosravi",
+"license": "CC BY 4.0"
+},
+"i/cheese": {
+"file": "Halloumislicefresh.jpg",
+"artist": "No machine-readable author provided. J.P.Lon~commonswiki assumed (based on copyr",
+"license": "Public domain"
+},
+"i/lamb": {
+"file": "Mutton chop.jpg",
+"artist": "Tvabutzku1234",
+"license": "CC0"
+},
+"i/sesame": {
+"file": "Sesame-Seeds.jpg",
+"artist": "No machine-readable author provided. Ies assumed (based on copyright claims).",
+"license": "Public domain"
+},
+"d/idli": {
+"file": "Idli_Sambar.JPG",
+"artist": "Soumya dey at English Wikipedia",
+"license": "CC BY-SA 3.0"
+},
+"d/dhokla": {
+"file": "Dhokla_on_Gujrart.jpg",
+"artist": "Samirluhar99",
+"license": "CC BY-SA 4.0"
+},
+"d/khichdi": {
+"file": "Dall_Khichdi.jpg",
+"artist": "Rpande",
+"license": "CC BY-SA 4.0"
+},
+"d/thoran": {
+"file": "Travancore_Cheera_Thoran.JPG",
+"artist": "Xufanc",
+"license": "CC BY-SA 3.0"
+},
+"d/pav_bhaji": {
+"file": "Bambayya_Pav_bhaji.jpg",
+"artist": "Rupali Banarase",
+"license": "CC BY-SA 4.0"
+},
+"d/chicken_curry": {
+"file": "Chicken Tikka Masala KellySue.JPG",
+"artist": "Kelly Sue",
+"license": "CC BY 2.0"
+},
+"d/lentil_soup": {
+"file": "EgFoodLentilSoup.jpg",
+"artist": "Roland Unger",
+"license": "CC BY-SA 3.0"
+},
+"i/makhana": {
+"file": "Foxnut Makhana - Nawada District - Bihar - 1.jpg",
+"artist": "FacetsOfNonStickPans",
+"license": "CC BY-SA 4.0"
+},
+"d/haleem": {
+"file": "Pakistani_Haleem_served_with_garnish.jpg",
+"artist": "Halt123halt",
+"license": "CC BY-SA 3.0"
+}
+}
