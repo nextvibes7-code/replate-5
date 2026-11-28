@@ -2,7 +2,7 @@
 // Set GEMINI_API_KEY in Vercel's Environment Variables; never put it in the page.
 // (The file keeps its name so the page's /api/claude address still works.)
 // gemini-2.5-flash was retired for new users; these are models the project's key can call.
-const MODELS = { quick: "gemini-3.5-flash-lite", default: "gemini-3.8-flash", complex: "gemini-3.8-flash" };
+const MODELS = { quick: "gemini-3.5-flash-lite", default: "gemini-3.8-flash", complex: "gemini-3.8-flash", fallback: "gemini-3.5-flash" };
 
 function parts(c) {
   if (typeof c === "string") return [{ text: c }];
@@ -20,16 +20,22 @@ module.exports = async (req, res) => {
   const msgs = Array.isArray(body.messages) ? body.messages : [];
   if (!msgs.length) return res.status(400).json({ code: "invalid_request", message: "No messages" });
   const model = MODELS[body.tier] || MODELS.default;
+  // If the model is overloaded (503), try the fallback model once.
+  const models = [model, MODELS.fallback].filter((m, i, a) => m && a.indexOf(m) === i);
 
   const contents = msgs.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: parts(m.content) }));
 
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: 8192 } })
-    });
-    const data = await r.json();
+    let r, data;
+    for (const m of models) {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: 8192 } })
+      });
+      data = await r.json();
+      if (r.status !== 503) break;
+    }
     if (!r.ok) {
       const limited = r.status === 429;
       return res.status(limited ? 429 : 502).json({ code: limited ? "rate_limited" : "upstream_error", message: (data.error && data.error.message) || "Gemini request failed" });
