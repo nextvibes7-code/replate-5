@@ -280,6 +280,7 @@ legend{font-weight:700;font-size:.92rem;margin-bottom:8px;padding:0}
 .qz-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .qz-bar i{display:block;height:100%;background:var(--green);border-radius:999px;transition:width .35s ease}
 .qz-step{display:grid;gap:8px;min-height:220px;align-content:start;animation:rise .3s ease}
+.qz-step[hidden]{display:none!important}
 .qz-q{font-size:clamp(1.35em,3vw,1.7em);color:var(--green-deep)}
 .qz-a{margin-top:14px}
 .qz-a .chip{padding:10px 16px;font-size:.95rem}
@@ -789,4 +790,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </section>
 
 <script src="data.js"></script>
+<script src="gemini.js"></script>
+<script src="gemini-config.js"></script>
 <script src="app.js"></script>

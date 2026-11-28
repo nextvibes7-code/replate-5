@@ -11,8 +11,11 @@ const uid = p => p + Math.random().toString(36).slice(2,9);
 
 /* ---------- Capabilities ---------- */
 const cap = { sample:null, dictation:null, tts:null, images:false };
+// Text answers use Gemini when gemini-config.js provides a key; otherwise the original Claude runtime is used.
+const GEMINI = window.REPLATE_GEMINI?.apiKey && window.makeGeminiSample ? window.REPLATE_GEMINI : null;
+if (GEMINI) { cap.sample = window.makeGeminiSample(GEMINI); cap.images = true; }
 if (window.claude?.use) {
-  window.claude.use("sample").then(async s => { cap.sample = s; if (s) { try { cap.images = !!(await s.limits())?.images; } catch {} } refreshAvailability(); });
+  if (!GEMINI) window.claude.use("sample").then(async s => { cap.sample = s; if (s) { try { cap.images = !!(await s.limits())?.images; } catch {} } refreshAvailability(); });
   window.claude.use("dictation").then(d => { cap.dictation = d; setupDictation(); refreshAvailability(); });
   window.claude.use("tts").then(t => { cap.tts = t; });
 }
@@ -28,7 +31,7 @@ const ERR = {
   session_expired:"Your sign-in has expired. Please sign in again, then retry.",
   refused:"Claude couldn't write this one. Try different ingredients or settings.",
   sampling_disabled:"Claude isn't available on this account.",
-  not_declared:"AI isn't switched on for this page.", capability_disabled:"AI isn't available right now. Please try again later.",
+  not_declared:"AI isn't switched on for this page.", key_rejected:"The Gemini API key was rejected. Check gemini-config.js.", capability_disabled:"AI isn't available right now. Please try again later.",
   capability_removed:"Your Claude app needs updating to generate recipes.", prompt_too_large:"That request was too large. Try fewer ingredients.",
   upstream_error:"Couldn't reach Claude just now. Please try again in a moment.",
   images_unavailable:"Photo checks aren't available right now. Please try again later.",
