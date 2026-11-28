@@ -46,11 +46,29 @@ if (window.claude?.use) {
   window.claude.use("dictation").then(d => { cap.dictation = d; setupDictation(); refreshAvailability(); });
   window.claude.use("tts").then(t => { cap.tts = t; });
 }
-async function askJSON(prompt, opts={}){ if (!cap.sample) throw { code:"unavailable" }; return cap.sample.json(prompt, opts); }
-const errMsg = e => e?.code === "not_granted" ? "Claude access was declined for this page. You can allow it from the artifact's Permissions menu."
-  : e?.code === "rate_limited" ? "Too many requests right now. Wait a minute and try again."
-  : e?.code === "unavailable" ? "AI generation needs this page open on claude.ai with Claude access allowed."
-  : "Something went wrong reaching the assistant. Try again in a moment.";
+// Recipes use the balanced model (complete, well-formed JSON) with low thinking effort so answers start sooner.
+async function askJSON(prompt, opts={}){ if (!cap.sample) throw { code:"unavailable" }; return cap.sample.json(prompt, { effort:"low", ...opts }); }
+const ERR = {
+  not_granted:"Claude access was declined for this page. You can allow it from the artifact's Permissions menu.",
+  rate_limited:"Too many requests at once. Wait a minute and try again.",
+  unavailable:"",
+  invalid_json:"The recipe came back incomplete. Please try again.",
+  empty:"The recipe came back incomplete. Please try again.",
+  empty_completion:"Claude didn't write anything this time. Please try again.",
+  session_expired:"Your sign-in has expired. Please sign in again, then retry.",
+  refused:"Claude couldn't write this one. Try different ingredients or settings.",
+  sampling_disabled:"Claude isn't available on this account.",
+  not_declared:"AI isn't switched on for this page.", capability_disabled:"AI isn't available right now. Please try again later.",
+  capability_removed:"Your Claude app needs updating to generate recipes.", prompt_too_large:"That request was too large. Try fewer ingredients.",
+  upstream_error:"Couldn't reach Claude just now. Please try again in a moment.",
+  images_unavailable:"Photo checks aren't available right now. Please try again later.",
+  image_rejected:"That photo couldn't be read. Try a JPEG or PNG photo under 20 MB."
+};
+const errMsg = e => {
+  if (e?.code === "rate_limited" && e?.reason === "usage_limit") return "You've reached your Claude usage limit. Try again later.";
+  if (e?.code === "unavailable") return "";
+  return (ERR[e?.code] || ERR.upstream_error) + (e?.code && e.code !== "not_granted" ? ` (code: ${e.code})` : "");
+};
 const loadingHTML = t => `<div class="loading"><span class="dots"><i></i><i></i><i></i></span>${esc(t)}</div>`;
 
 /* ---------- Ingredients, photos, nutrition ---------- */
@@ -59,7 +77,9 @@ const ingPhoto = k => D.PHOTO_I.has(k) ? `img/i/${k}.jpg` : null;
 const dishPhoto = k => D.DISH[k] ? `img/d/${k}.jpg` : null;
 function thumb(k, name, cls="th"){
   const src = k && ingPhoto(k);
-  return src ? `<img class="${cls}" src="${src}" alt="" loading="lazy">` : `<span class="${cls} th-none" aria-hidden="true">${esc(((name||k||"?").trim()[0]||"?").toUpperCase())}</span>`;
+  if (src) return `<img class="${cls}" src="${src}" alt="" loading="lazy">`;
+  const emo = k && D.EMOJI[k];
+  return `<span class="${cls} th-none${emo ? " th-emo" : ""}" aria-hidden="true">${emo || esc(((name||k||"?").trim()[0]||"?").toUpperCase())}</span>`;
 }
 const norm = s => String(s||"").toLowerCase().replace(/[^a-zऀ-ॿ؀-ۿ ]/g," ").replace(/\s+/g," ").trim();
 function matchKey(name){
@@ -172,11 +192,11 @@ const ING_KEYS = Object.keys(D.ING).filter(k => !["salt","water","yeast"].includ
 /* ---------- Recipe images ---------- */
 function imgFor(photo, ings, alt){
   if (photo && D.DISH[photo]) return { type:"single", src:dishPhoto(photo), alt: D.DISH[photo][0] };
-  const srcs = [...new Set(ings.map(i => i.k).filter(k => k && ingPhoto(k)))].slice(0,4).map(ingPhoto);
-  return srcs.length ? { type:"collage", srcs } : { type:"none", alt };
+  return { type:"none", alt };   // no ingredient collages: recipes without a real dish photo get a plain tile
 }
 function imgHTML(img){
-  if (!img || img.type === "none") return `<div class="ph" style="display:grid;place-items:center;color:var(--muted);font-weight:600">No photo</div>`;
+  if (!img || img.type === "none" || img.type === "collage") return `<div class="ph ph-none"><span>${esc(img?.alt || "")}</span></div>`;
+  if (img.type === "photo") return `<div class="ph-wrap"><img class="ph" src="${img.src}" alt="${esc(img.alt||"")}" loading="lazy"><span class="ph-credit">${esc(img.credit?.license || "")}${img.credit?.artist ? " · " + esc(img.credit.artist) : ""}</span></div>`;
   if (img.type === "single") return `<img class="ph" src="${img.src}" alt="${esc(img.alt||"")}" loading="lazy">`;
   if (img.type === "split") return `<div class="split"><img src="${img.a.src}" alt="${esc(img.a.label)}" loading="lazy"><img src="${img.b.src}" alt="${esc(img.b.label)}" loading="lazy"><span class="x">×</span><span class="lb l">${esc(img.a.label)}</span><span class="lb r">${esc(img.b.label)}</span></div>`;
   const s = img.srcs; const cells = [0,1,2,3].map(i => `<img src="${s[i % s.length]}" alt="" loading="lazy">`).join("");
@@ -186,11 +206,11 @@ function imgHTML(img){
 /* ---------- i18n, router, chrome ---------- */
 const I18N = { en:{},
   hi:{ nHome:"होम", nRecipes:"स्मार्ट रेसिपी", nFusion:"भारतीय × अमीराती", nQuality:"गुणवत्ता जाँच", nCare:"रीप्लेट केयर", nCuisine:"व्यंजन", nVoice:"आवाज़",
-       heroEyebrow:"एआई रसोई साथी", heroTitle:"जो है, उसी से पकाइए। <em>कुछ भी बर्बाद न करें।</em>",
+       heroEyebrow:"एआई रसोई साथी", heroTitleA:"जो है, उसी से पकाइए", heroTitleB:"कुछ भी बर्बाद न करें",
        heroLead:"बताइए आपकी रसोई में क्या है और पाइए भारतीय, अमीराती और फ्यूज़न रेसिपी, जाँचिए खाना अभी ठीक है या नहीं, और अपनी सेहत के अनुसार भोजन सुझाव पाइए।",
        heroCta:"रेसिपी जनरेटर खोलें", heroCta2:"भारतीय × अमीराती फ्यूज़न आज़माएँ" },
   ar:{ nHome:"الرئيسية", nRecipes:"وصفات ذكية", nFusion:"هندي × إماراتي", nQuality:"فحص الجودة", nCare:"ريبليت كير", nCuisine:"المطابخ", nVoice:"المساعد الصوتي",
-       heroEyebrow:"رفيقك الذكي في المطبخ", heroTitle:"اطبخ مما لديك. <em>ولا تهدر شيئًا.</em>",
+       heroEyebrow:"رفيقك الذكي في المطبخ", heroTitleA:"اطبخ مما لديك", heroTitleB:"ولا تهدر شيئًا",
        heroLead:"أخبر ريبليت بما في مطبخك واحصل على وصفات هندية وإماراتية ومدمجة، وتحقق مما إذا كان الطعام لا يزال صالحًا، واحصل على اقتراحات وجبات تناسب صحتك.",
        heroCta:"افتح مولّد الوصفات", heroCta2:"جرّب المطبخ الهندي الإماراتي" } };
 const EN = {};
@@ -208,7 +228,7 @@ function applyLang(l){
 $("#uiLang").addEventListener("change", e => applyLang(e.target.value));
 const replyLang = () => LANG_NAME[uiLang];
 
-const ROUTES = ["home","recipes","fusion","quality","care","cuisine","voice","credits"];
+const ROUTES = ["home","recipes","fusion","quality","voice","credits"];
 function route(){
   const r = (location.hash || "#home").slice(1), page = ROUTES.includes(r) ? r : "home";
   $$("[data-page]").forEach(p => p.hidden = p.dataset.page !== page);
@@ -220,12 +240,7 @@ function route(){
 }
 window.addEventListener("hashchange", route);
 $("#menuBtn").addEventListener("click", e => { const o = $("#nav").classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", o); });
-const pop = $("#profilePop");
-$("#profileBtn").addEventListener("click", e => { e.stopPropagation(); pop.hidden = !pop.hidden; e.currentTarget.setAttribute("aria-expanded", !pop.hidden); });
-document.addEventListener("click", e => { if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
 function applyTheme(){ document.documentElement.dataset.theme = "light"; }
-$("#showSaved").onclick = () => { pop.hidden = true; careView = "saved"; location.hash = "#care"; renderCare(); };
-$("#showProfile").onclick = () => { pop.hidden = true; careView = "profile"; location.hash = "#care"; renderCare(); };
 
 /* ---------- Saved recipes (all kinds) ---------- */
 let saved = store.get("saved", {});
@@ -238,7 +253,7 @@ function toggleSave(R){
 }
 const heart = on => `<svg viewBox="0 0 24 24" fill="${on?"currentColor":"none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.4-9.3-9A5.2 5.2 0 0112 6.5 5.2 5.2 0 0121.3 12C19 16.6 12 21 12 21z"/></svg>`;
 function paintSave(b, on){ b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? "Remove from saved" : "Save recipe"); if (b.classList.contains("dr-save")) b.innerHTML = heart(on).replace("<svg","<svg width='18' height='18'") + (on ? "Saved" : "Save"); else b.innerHTML = heart(on); }
-const updSaved = () => $("#savedCount").textContent = Object.keys(saved).length;
+const updSaved = () => { const c = $("#savedCount"); if (c) c.textContent = Object.keys(saved).length; };
 const REG = new Map(); // id -> recipe object currently on screen
 const reg = R => (REG.set(R.id, R), R);
 document.addEventListener("click", e => {
@@ -251,8 +266,8 @@ function recipeCard(R, i=0, opts={}){
   const n = nutrition(R.ings, R.serves).v;
   const top = R.ings.filter(x => x.k && ingPhoto(x.k)).slice(0,6);
   const badge = opts.badge ? `<span class="tag ${opts.badgeCls||""} badge">${esc(opts.badge)}</span>` : "";
-  return `<article class="rcard ${opts.cls||""}" style="animation-delay:${(i%9)*60}ms">
-    <div class="pic">${imgHTML(R.img)}${badge}<button class="save" data-save="${esc(R.id)}" aria-pressed="${isSaved(R.id)}" aria-label="Save recipe">${heart(isSaved(R.id))}</button></div>
+  return `<article class="rcard ${opts.cls||""}${R.kind === "smart" ? " no-pic" : ""}" style="animation-delay:${(i%9)*60}ms">
+    <div class="pic">${R.kind === "smart" ? "" : imgHTML(R.img)}${badge}<button class="save" data-save="${esc(R.id)}" aria-pressed="${isSaved(R.id)}" aria-label="Save recipe">${heart(isSaved(R.id))}</button></div>
     <div class="bd">
       ${R.sub ? `<span class="region">${esc(R.sub)}</span>` : ""}
       <h3>${esc(R.name)}</h3>
@@ -277,15 +292,57 @@ function openRecipe(R){
 function closeDrawer(silent){ drawer.classList.remove("on"); scrim.classList.remove("on"); drawer.setAttribute("aria-hidden","true"); document.body.classList.remove("locked"); if (!silent) drR = null; }
 scrim.onclick = () => closeDrawer();
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (drawer.classList.contains("on")) closeDrawer(); else if (chat.classList.contains("open")) closeChat(); } });
+/* Ask about this dish: a helper inside the recipe panel that answers from this recipe only */
+const dishChats = new Map();
+function dishCtx(R){
+  return `Dish: ${R.name} (${R.region || R.sub || "Indian × Emirati"}). Serves ${R.serves}.
+Ingredients: ${R.ings.map(i => i.label + (i.g ? ` (${fmtN(i.g, 1)} g)` : "")).join("; ")}.
+Preparation: ${(R.prepSteps || []).join(" ")}
+Cooking steps: ${(R.steps || []).join(" ")}${R.kind === "smart" && myIngs.length ? `
+Ingredients the cook has on hand: ${myIngs.map(i => `${i.name} ${i.qty} ${i.unit}`).join("; ")}` : ""}`;
+}
+function dishMsgsHTML(R){
+  const h = dishChats.get(R.id) || [];
+  return h.map(m => `<div class="bub ${m.role === "user" ? "me" : "ai"}">${esc(m.text)}</div>`).join("")
+    || `<div class="bub ai">${R.kind === "smart" ? `Hi! I'm your recipe assistant for ${esc(R.name)}. Tell me which ingredients you don't have and I'll suggest substitutes, with amounts.` : `Ask me anything about making ${esc(R.name)}: a substitute, a timing, or a step you're not sure of.`}</div>`;
+}
+function dishAskHTML(R){
+  return `<div><h3>${R.kind === "smart" ? "Ask Your Recipe Assistant" : "Ask about this dish"}</h3><p class="note">${R.kind === "smart" ? "Answers use this recipe and the ingredients you entered." : "Answers come from this recipe only."}</p></div>
+    <div class="convo dq-msgs" id="dqMsgs">${dishMsgsHTML(R)}</div>
+    <form class="row" id="dqForm" style="flex-wrap:nowrap"><input class="field" id="dqInput" placeholder="e.g. I don't have cumin seeds. What can I use?" autocomplete="off" aria-label="Your question"><button class="btn btn-primary btn-sm" type="submit">Ask</button></form>`;
+}
+function renderDishMsgs(R){ const box = $("#dqMsgs"); if (!box) return; box.innerHTML = dishMsgsHTML(R); box.scrollTop = box.scrollHeight; }
+$("#drBody").addEventListener("submit", e => {
+  if (e.target.id !== "dqForm") return; e.preventDefault();
+  const q = $("#dqInput").value.trim(); if (q && drR) askDish(drR, q);
+});
+async function askDish(R, q){
+  const hist = dishChats.get(R.id) || []; dishChats.set(R.id, hist);
+  hist.push({ role:"user", text:q }); const ans = { role:"assistant", text:"Thinking…" }; hist.push(ans);
+  $("#dqInput").value = ""; renderDishMsgs(R);
+  if (!cap.sample) { ans.text = "Sorry, I can't answer right now. Please try again in a moment."; renderDishMsgs(R); return; }
+  const convo = hist.slice(0, -1).slice(-6).map(m => `${m.role === "user" ? "Cook" : "Helper"}: ${m.text}`).join("\n");
+  const prompt = `You are REPLATE's recipe assistant for this one dish. Answer the cook's last question using this recipe's details. Rules: give specific substitutes and amounts where possible (for example "1/2 tsp cumin seeds: use 1/2 tsp ground cumin"); say whether an item can be skipped or is essential to the dish; say how a swap changes the flavour; never suggest an ingredient that does not suit the dish, and explain why if a swap will not work; if the answer needs something the recipe does not say, say what to check; do not repeat the full recipe. Keep it under 150 words. Be practical and food-safe. Write in ${replyLang()}.
+RECIPE:
+${dishCtx(R)}
+CONVERSATION:
+${convo}`;
+  try { const r = await cap.sample(prompt, { cache:false, onText: ({ text }) => { ans.text = text; renderDishMsgs(R); } }); ans.text = r.text; }
+  catch(err){ ans.text = errMsg(err) || "Sorry, I couldn't answer that. Please try again."; }
+  renderDishMsgs(R);
+}
 function renderDrawer(){
   const R = drR; if (!R) return;
   const sub = R.kind === "fusion" ? R.region : R.kind === "care" ? CAT_LABEL[R.cat] : R.sub;
-  $("#drHead").innerHTML = `${imgHTML(R.img)}<button class="dr-save" data-save="${esc(R.id)}"></button><button class="dr-x" aria-label="Close recipe">×</button>
+  drawer.classList.toggle("no-pic", R.kind === "smart");
+  $("#drHead").innerHTML = `${R.kind === "smart" ? "" : imgHTML(R.img)}<button class="dr-save" data-save="${esc(R.id)}"></button><button class="dr-x" aria-label="Close recipe">×</button>
     <div class="dr-title"><div class="sub">${esc(sub||"")}</div><h2>${esc(R.name)}</h2></div>`;
   paintSave($(".dr-save", drawer), isSaved(R.id));
   $(".dr-x", drawer).onclick = () => closeDrawer();
   const tabs = [["overview","Overview"],["nutrition","Nutrition"],["ingredients","Ingredients"],["prep","Preparation"],["cook","Cooking"]];
   if (R.kind === "care") tabs.push(["why","Why it suits you"]);
+  if (R.kind === "fusion") tabs.push(["ask","Ask about this dish"]);
+  if (R.kind === "smart") tabs.push(["ask","Ask Your Recipe Assistant"]);
   tabs.push(["benefits","Benefits & alternatives"]);
   $("#drTabs").innerHTML = tabs.map(([k,l]) => `<button role="tab" aria-selected="${k===drTab}" data-t="${k}">${l}</button>`).join("");
   $("#drBody").innerHTML = TAB[drTab](R);
@@ -296,6 +353,7 @@ $("#drBody").addEventListener("click", e => { const b = e.target.closest("[data-
 const profileFor = R => R.kind === "care" ? careState.profile : null;
 const pendingHTML = R => R.loading ? loadingHTML("Writing the full recipe for you…") : R.detailError ? `<div class="msg warn">${esc(R.detailError)}</div>` : "";
 const TAB = {
+  ask(R){ return dishAskHTML(R); },
   overview(R){
     const n = nutrition(R.ings, R.serves).v;
     let h = R.desc ? `<p style="font-size:1.05rem">${esc(R.desc)}</p>` : "";
@@ -328,7 +386,16 @@ const TAB = {
     return `<div><h3>Ingredients</h3><p class="note">${R.kind==="care"?"Quantities for one serving.":`Quantities for ${esc(R.serves)} servings.`}</p></div>
       <div class="ilist">${R.ings.map(i => `<div>${thumb(i.k, i.label, "th lg")}<span><b>${esc(i.label)}</b>${i.k && i.label.toLowerCase().indexOf(ingName(i.k).toLowerCase()) < 0 ? `<br><span class="note">${esc(ingName(i.k))}</span>` : ""}</span><span class="g">${i.g ? `${fmtN(i.g, i.g<10?1:0)} g` : ""}</span></div>`).join("")}</div>`;
   },
-  prep(R){ return R.prepSteps?.length ? `<h3>Preparation</h3><ol class="steps">${R.prepSteps.map(s => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : pendingHTML(R) || `<p class="muted">No special preparation needed.</p>`; },
+  prep(R){
+    if (!R.fullPrep && (R.prepSteps?.length || 0) < 4 && !R.loading && cap.sample && !prepBusy.has(R) && !prepErr.has(R)) loadFullPrep(R);
+    const steps = R.fullPrep || R.prepSteps || [], busy = prepBusy.has(R);
+    return `<div><h3>Preparation</h3><p class="note">About ${esc(R.prep)} min. Get everything below ready before you start cooking.</p></div>
+      <div><h4 style="margin-bottom:10px">Ingredients to get ready</h4><ul class="prep-list">${R.ings.map(i => `<li>${thumb(i.k, i.label, "th sm")}<span>${esc(i.label)}</span></li>`).join("")}</ul></div>
+      ${steps.length ? `<div><h4 style="margin-bottom:10px">Preparation steps</h4><ol class="steps">${steps.map(s => `<li><span>${esc(s)}</span></li>`).join("")}</ol></div>` : ""}
+      ${busy ? loadingHTML(steps.length ? "Writing the full, detailed preparation…" : "Writing the preparation steps…") : ""}
+      ${prepErr.has(R) && !R.fullPrep ? `<div class="msg warn">${esc(prepErr.get(R))} The short version is shown above.</div>` : ""}
+      ${!steps.length && !busy ? (pendingHTML(R) || `<p class="muted">No special preparation needed.</p>`) : ""}`;
+  },
   cook(R){ return R.steps?.length ? `<h3>Cooking instructions</h3><ol class="steps">${R.steps.map(s => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : pendingHTML(R); },
   why(R){
     const p = careState.profile, W = whyFor(R, p), ai = R.aiWhy || {};
@@ -354,6 +421,28 @@ const TAB = {
       ${pendingHTML(R)}`;
   },
 };
+const prepBusy = new WeakSet(), prepErr = new WeakMap();
+async function loadFullPrep(R){
+  prepBusy.add(R);
+  try {
+    const d = await askJSON(`You are a patient home-cooking teacher. Write the COMPLETE preparation (mise en place) for "${R.name}", for ${R.kind === "care" ? 1 : R.serves} serving(s).
+Ingredients: ${R.ings.map(i => `${i.label}${i.g ? ` (${fmtN(i.g, 1)} g)` : ""}`).join("; ")}.
+Short notes we already have: ${(R.prepSteps || []).join(" ") || "none"}
+Cover everything done BEFORE cooking starts: soaking (with times), rinsing, peeling, chopping (with sizes), grating, grinding pastes or batters, marinating (with times), measuring and grouping spices, preheating the oven or grill, and getting pans ready. Do not describe the cooking itself. Be specific and practical, one action per step. Write in ${replyLang()}.
+Return JSON: {"steps":[5-10 clear steps]}`);
+    if (d?.steps?.length) { R.fullPrep = d.steps.map(String); persistRecipe(R); }
+    else prepErr.set(R, "Couldn't write the detailed preparation this time.");
+  } catch(e){ prepErr.set(R, errMsg(e)); }
+  prepBusy.delete(R);
+  if (drR === R && drTab === "prep") renderDrawer();
+}
+function persistRecipe(R){
+  if (saved[R.id]) { saved[R.id] = R; store.set("saved", saved); }
+  if (fzMine.some(x => x.id === R.id)) store.set("fzMine", fzMine);
+  if (hfCache[R.id]) store.set("hfCache", hfCache);
+  if (cuiCache[R.id]) store.set("cuiCache", cuiCache);
+  if (R.kind === "care" && careState.meals.includes(R)) saveCare();
+}
 function benefitsFor(n){
   const B = [];
   if (n[1] >= 12) B.push([`Protein · ${fmtN(n[1],1)} g`, "Helps build and keep muscle, which matters more as we get older, and keeps you full for longer."]);
@@ -425,7 +514,12 @@ function renderMyIngs(){
     <input class="field" id="q-${i.id}" value="${esc(i.qty)}" inputmode="decimal" aria-label="Quantity of ${esc(i.name)}">
     <select class="field" id="u-${i.id}" aria-label="Unit">${UNITS.map(x => `<option${x===i.unit?" selected":""}>${x}</option>`).join("")}</select>
     <button type="button" class="x" aria-label="Remove ${esc(i.name)}">×</button></div>`).join("")
-    : `<div class="msg">No ingredients yet. Tap items in the pantry or type one below.</div>`;
+    : `<div class="msg">No ingredients yet. Type one below or upload a photo.</div>`;
+  updGenBtn();
+}
+function updGenBtn(){
+  const b = $("#genBtn"); if (b.dataset.busy) return; const n = myIngs.length;
+  b.disabled = !n; b.textContent = n ? `Generate recipes from ${n} ingredient${n>1?"s":""}` : "Add an ingredient to start";
 }
 $("#ingRows").addEventListener("input", e => { const r = e.target.closest(".ing-row"); if (!r) return; const i = myIngs.find(x => x.id === r.dataset.id); if (e.target.tagName === "SELECT") i.unit = e.target.value; else i.qty = e.target.value; saveIngs(); });
 $("#ingRows").addEventListener("change", e => { const r = e.target.closest(".ing-row"); if (r && e.target.tagName === "SELECT") { myIngs.find(x => x.id === r.dataset.id).unit = e.target.value; saveIngs(); } });
@@ -435,20 +529,7 @@ $("#ingList").innerHTML = Object.entries(D.ING).filter(([k]) => !["salt","water"
 function addTyped(){ const v = $("#ingAdd").value.trim(); if (!v) return; const k = matchKey(v); if (!addMyIng(k, v)) $("#scanMsg").textContent = ""; $("#ingAdd").value = ""; }
 $("#ingAddBtn").onclick = addTyped;
 $("#ingAdd").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } });
-let pTab = "veg";
-function renderPantry(){
-  $("#pantryTabs").innerHTML = D.ING_CATS.map(([k,l]) => `<button role="tab" aria-selected="${k===pTab}" data-c="${k}">${l}</button>`).join("");
-  const q = norm($("#pantrySearch").value);
-  const list = Object.entries(D.ING).filter(([k,v]) => D.PHOTO_I.has(k) && (q ? (norm(v[0]).includes(q) || norm(v[4]).includes(q)) : v[1] === pTab));
-  $("#pantry").innerHTML = list.map(([k,v]) => `<button type="button" class="tile" data-k="${k}" aria-pressed="${myIngs.some(i => i.k === k)}"><img src="${ingPhoto(k)}" alt="" loading="lazy">${esc(v[0])}</button>`).join("") || `<p class="note">No matching ingredients. Type it in on the left instead.</p>`;
-}
-$("#pantryTabs").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) { pTab = b.dataset.c; $("#pantrySearch").value = ""; renderPantry(); } });
-$("#pantrySearch").addEventListener("input", renderPantry);
-$("#pantry").addEventListener("click", e => { const t = e.target.closest(".tile"); if (!t) return; const k = t.dataset.k;
-  if (myIngs.some(i => i.k === k)) { myIngs = myIngs.filter(i => i.k !== k); saveIngs(); renderMyIngs(); renderPantry(); } else addMyIng(k); });
-const DIETS = ["Vegetarian","Vegan","Jain","Eggetarian","Halal","Gluten-free","Dairy-free","Low sugar","High protein"];
-$("#dietChips").innerHTML = DIETS.map(d => `<button type="button" class="chip" aria-pressed="${d==="Vegetarian"}">${d}</button>`).join("");
-$("#dietChips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); });
+function renderPantry(){}   // the photo pantry was removed; ingredients are typed or scanned from photos
 
 let ingPhotos = [];
 function wireDrop(drop, input, onFiles){
@@ -460,8 +541,9 @@ function wireDrop(drop, input, onFiles){
 wireDrop($("#ingDrop"), $("#ingFile"), files => {
   ingPhotos = files.slice(0,4);
   $("#ingThumbs").innerHTML = ingPhotos.map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join("");
-  $("#scanMsg").textContent = cap.images ? "" : (ingPhotos.length ? "Photo scanning needs the page open on claude.ai. Add items from the pantry for now." : "");
+  $("#scanMsg").textContent = "";
   refreshAvailability();
+  if (cap.images && ingPhotos.length) $("#scanBtn").onclick();
 });
 $("#scanBtn").onclick = async () => {
   const b = $("#scanBtn"); b.disabled = true; $("#scanMsg").innerHTML = loadingHTML("Looking for ingredients…");
@@ -485,32 +567,136 @@ function renderRecipes(list, title, note){
   $("#recTitle").textContent = title; $("#recNote").textContent = note;
   $("#recipeCards").innerHTML = list.map((R,i) => recipeCard(reg(R), i)).join("");
 }
+/* Smart Recipes quiz: ingredients, then the REPLATE CARE questions (about you, diet, health, allergies, goals, cuisines), then time and servings */
+let srStep = 0; let smartBatch = [];   // the recipes generated in Smart Recipes, for the chat helper
+const srTotal = () => $$("#recipeForm .qz-step").length;
+function srGo(d){
+  if (d > 0 && srStep === 0 && !myIngs.length) { $("#srErr").hidden = false; return; }
+  $("#srErr").hidden = true;
+  const total = srTotal(); srStep = Math.max(0, Math.min(total - 1, srStep + d));
+  $$("#recipeForm .qz-step").forEach((s, i) => s.hidden = i !== srStep);
+  const last = srStep === total - 1;
+  $("#srCount").textContent = `Question ${srStep+1} of ${total}`; $("#srFill").style.width = `${(srStep+1)/total*100}%`;
+  $("#srBack").disabled = srStep === 0; $("#srNext").hidden = last; $("#genBtn").hidden = !last;
+  $("#recipeForm").scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+$("#srBack").onclick = () => srGo(-1);
+$("#srNext").onclick = () => srGo(1);
+$("#recipeForm").addEventListener("click", e => {   // single-choice answers move on by themselves
+  const o = e.target.closest(".opt-chip"); if (!o) return;
+  const single = o.closest("[data-single]");
+  if (single) { $$(".opt-chip", single).forEach(x => x.setAttribute("aria-pressed", x === o)); if (srStep < srTotal() - 1) setTimeout(() => srGo(1), 280); }
+  else { o.setAttribute("aria-pressed", o.getAttribute("aria-pressed") !== "true"); const on = o.getAttribute("aria-pressed") === "true", lbl = o.textContent.trim();
+    if (lbl === "Other") $("#sr-cother").hidden = !on;
+    if (lbl === "Other / Custom Cuisine") $("#sr-cuis").hidden = !on; }
+});
+
+/* The same questions REPLATE CARE asks, rendered inside Smart Recipes (ids prefixed sr-) */
+/* Give each recipe in a batch its own dish photo: the AI's pick if still free, else a free photo whose name matches, else any free one */
+/* Wikimedia Commons photo for a recipe name, looked up by the site's own server (/api/photo). Cached per name on this device. */
+async function commonsPhoto(name){
+  try {
+    const key = "cw-" + norm(name), cache = store.get("commons", {});
+    if (key in cache) return cache[key];
+    const r = await fetch("/api/photo?q=" + encodeURIComponent(name));
+    const j = r.ok ? await r.json() : null;
+    cache[key] = j?.src ? j : null; store.set("commons", cache);
+    return cache[key];
+  } catch { return null; }
+}
+function pickDishPhoto(r, used){
+  // Only a photo whose dish name shares a real word with the recipe name is used; otherwise the recipe gets the plain tile.
+  const STOP = new Set(["with","and","style","dish","recipe","home","fresh","healthy","quick","light","simple","classic","traditional","sweet","savoury","spicy"]);
+  const words = norm(r.name).split(" ").filter(w => w.length > 3 && !STOP.has(w));
+  const fits = k => !used.has(k) && words.some(w => norm(D.DISH[k][0]).includes(w));
+  if (r.photo && D.DISH[r.photo] && fits(r.photo)) return r.photo;
+  return Object.keys(D.DISH).find(fits) || null;
+}
+function renderSrProfile(){
+  const p = { age:30, sex:"female", activity:"light", weight:60, height:160, diet:"", reqs:[], conditions:[], allergies:[], allergyOther:"", avoid:"", goals:[], cuisines:[], likes:"", pro:"", ...store.get("srProfile", {}) };
+  const S = [
+    ["How old are you?", "Portions and needs are worked out from your age.",
+      `<div class="row" style="flex-wrap:nowrap"><input class="field qz-num" id="sr-age" type="number" min="1" max="110" inputmode="numeric" value="${esc(p.age)}"><span class="note">years</span></div>`],
+    ["What is your gender?", "Used to estimate iron and energy needs.", optChips("sex", ["Female","Male"], p.sex === "male" ? "Male" : "Female", true)],
+    ["What are your height and weight?", "Used to estimate how much energy you need.",
+      `<div class="row"><div><label class="lbl" for="sr-h">Height (cm)</label><input class="field qz-num" id="sr-h" type="number" min="90" max="230" inputmode="numeric" value="${esc(p.height)}"></div><div><label class="lbl" for="sr-w">Weight (kg)</label><input class="field qz-num" id="sr-w" type="number" min="20" max="250" inputmode="numeric" value="${esc(p.weight)}"></div></div>`],
+    ["How active are you on a normal day?", "Pick the one closest to your usual day.", optChips("activity", ACT.map(a => a[1]), (ACT.find(a => a[0] === p.activity) || ACT[1])[1], true)],
+    ["Which diet do you follow?", "Pick one, or press Next to skip.", optChips("diet", OPTS.diet, p.diet, true)],
+    ["Any other food rules?", "Tap all that apply, or press Next to skip.", optChips("reqs", OPTS.reqs, p.reqs)],
+    ["Do you have any health conditions?", "Tap all that apply, or press Next if none.", `${optChips("conditions", [...OPTS.conditions, "Other"], p.conditions)}<input class="field" id="sr-cother" placeholder="Type your health condition" value="${esc(p.condOther||"")}" ${p.conditions.includes("Other") ? "" : "hidden"} style="margin-top:14px">`],
+    ["Any food allergies or intolerances?", "Every recipe is checked against these before it is shown.",
+      `${optChips("allergies", OPTS.allergies, p.allergies)}<label class="lbl" for="sr-aother" style="margin-top:16px">Anything else?</label><input class="field" id="sr-aother" value="${esc(p.allergyOther)}" placeholder="e.g. mustard, mango">`],
+    ["Are there foods you need to avoid?", "Separate with commas, or press Next to skip.", `<input class="field" id="sr-avoid" value="${esc(p.avoid)}" placeholder="e.g. brinjal, red meat, pickles">`],
+    ["What should your meals help with?", "Tap all that apply, or press Next to skip.", optChips("goals", OPTS.goals, p.goals)],
+    ["What do you like to eat?", "Pick favourite cuisines and add any foods you enjoy.",
+      `${optChips("cuisines", [...OPTS.cuisines, "Other / Custom Cuisine"], p.cuisines)}<input class="field" id="sr-cuis" placeholder="Type the cuisine you want" value="${esc(p.cuisOther||"")}" ${p.cuisines.includes("Other / Custom Cuisine") ? "" : "hidden"} style="margin-top:14px"><label class="lbl" for="sr-likes" style="margin-top:16px">Foods you enjoy</label><input class="field" id="sr-likes" value="${esc(p.likes)}" placeholder="e.g. dosa, dal, grilled fish">`],
+    ["Any instructions from your doctor or dietitian?", "Optional. If you add any, they are followed exactly.",
+      `<textarea class="field" id="sr-pro" placeholder="e.g. Limit potassium. No more than 30 g carbohydrate per meal.">${esc(p.pro)}</textarea>`],
+  ];
+  $("#srProfile").innerHTML = S.map(([q, h, html]) => `<div class="qz-step" hidden><h3 class="qz-q">${q}</h3><p class="note">${h}</p><div class="qz-a">${html}</div></div>`).join("");
+}
+function srReadProfile(){
+  const root = $("#recipeForm"), sel = n => $$(`[data-name="${n}"] .opt-chip[aria-pressed="true"]`, root).map(b => b.textContent.trim());
+  const v = id => String(root.querySelector("#sr-" + id)?.value ?? "").trim();
+  const actL = sel("activity")[0];
+  return { age:+v("age") || 30, sex: sel("sex")[0] === "Male" ? "male" : "female", activity:(ACT.find(a => a[1] === actL) || ACT[1])[0],
+    weight:+v("w") || 60, height:+v("h") || 160, diet: sel("diet")[0] || "", reqs:sel("reqs"), conditions:sel("conditions"), allergies:sel("allergies"),
+    allergyOther:v("aother"), avoid:v("avoid"), goals:sel("goals"), cuisines:sel("cuisines"), likes:v("likes"), pro:v("pro"), condOther:v("cother"), cuisOther:v("cuis") };
+}
+function srProfileText(p){
+  const parts = [`Age ${p.age}, ${p.sex}, ${p.weight} kg, ${p.height} cm, activity ${p.activity}`];
+  if (p.diet) parts.push(`Diet: ${p.diet}`);
+  if (p.reqs.length) parts.push(`Requirements: ${p.reqs.join(", ")}`);
+  const conds = p.conditions.map(c => c === "Other" ? (p.condOther ? `Other: ${p.condOther}` : "Other") : c);
+  if (conds.length) parts.push(`Health conditions: ${conds.join(", ")}`);
+  const al = [...p.allergies, p.allergyOther].filter(Boolean); if (al.length) parts.push(`Allergies and intolerances (never include): ${al.join(", ")}`);
+  if (p.avoid) parts.push(`Must avoid: ${p.avoid}`);
+  if (p.goals.length) parts.push(`Goals: ${p.goals.join(", ")}`);
+  const cuis = p.cuisines.map(c => c === "Other / Custom Cuisine" ? (p.cuisOther || "custom cuisine") : c);
+  if (cuis.length) parts.push(`Preferred cuisines (generate recipes that reflect these): ${cuis.join(", ")}`);
+  if (p.likes) parts.push(`Likes: ${p.likes}`);
+  if (p.pro) parts.push(`Doctor or dietitian instructions (follow exactly): ${p.pro}`);
+  parts.push(`Approximate daily energy target ${fmtN(targets(p)[0], 0)} kcal`);
+  return parts.join(". ") + ".";
+}
 $("#recipeForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if (!myIngs.length) { $("#recNote").textContent = "Add at least one ingredient to get recipes."; return; }
-  const diet = $$("#dietChips .chip[aria-pressed='true']").map(c => c.textContent);
-  const btn = $("#genBtn"); btn.disabled = true; btn.textContent = "Cooking up ideas…";
-  $("#recipeCards").innerHTML = `<div style="grid-column:1/-1">${loadingHTML("Matching your ingredients to recipes…")}</div>`;
+  if (srStep < srTotal() - 1) { srGo(1); return; }   // Enter moves on until the last question
+  if (!myIngs.length) { srStep = 0; srGo(0); $("#srErr").hidden = false; return; }
+  const prof = srReadProfile(); store.set("srProfile", prof); smartBatch = [];
+  const btn = $("#genBtn"); btn.dataset.busy = "1"; btn.disabled = true; btn.textContent = "Cooking up ideas…";
+  $("#recTitle").textContent = "Recipes for your kitchen"; $("#recNote").textContent = "Writing 6 recipes at once. Each one appears as soon as it's ready.";
+  $("#recipeCards").innerHTML = [0,1,2,3,4,5].map(i => `<article class="rcard rc-wait" id="rslot${i}"><div class="pic ph-none"></div><div class="bd">${loadingHTML(`Writing recipe ${i+1}…`)}</div></article>`).join("");
   $("#recTitle").scrollIntoView({ behavior:"smooth", block:"start" });
-  try {
-    const res = await askJSON(`You are REPLATE, a food-waste-reducing recipe assistant for Indian, Emirati and Arabian home cooking. Do NOT invent fusion dishes here; suggest traditional home dishes.
+  const base = `You are REPLATE, a food-waste-reducing recipe assistant for Indian, Emirati and Arabian home cooking. Do NOT invent fusion dishes here; suggest a traditional home dish.
 Ingredients on hand: ${myIngs.map(i => `${i.name} ${i.qty} ${i.unit}`).join("; ")}.
-Dietary needs (strict): ${diet.join(", ") || "none"}. Cuisine: ${$("#cuisinePref").value}. Time: ${$("#timePref").value}. Servings: ${$("#servings").value}.
-Suggest 3 different recipes that use as many listed ingredients as possible, prioritising perishables. Assume basic spices, salt and oil are available.
-PHOTO: set "photo" to the key of the dish in this library that the recipe IS (same dish, so the photo is accurate), or null if none matches: ${dishLibrary(null)}.
+PERSON AND NEEDS: ${srProfileText(prof)}
+Cooking time: ${$("#timePref").value}. Servings: ${$("#servings").value}.
+HARD RULES: never include any ingredient that conflicts with their allergies, intolerances, diet, requirements or foods to avoid. Follow doctor or dietitian instructions exactly. Never claim a food treats, cures or prevents a disease. Use as many listed ingredients as possible, prioritising perishables. Assume basic spices, salt and oil are available.
+PHOTO: set "photo" to the key of the dish in this library that the recipe IS (same dish, so the photo is accurate), or null if none matches: ${dishLibrary(prof)}.
 INGREDIENTS: list every ingredient for the whole recipe with grams. Use a key from this list when it matches, else null: ${ING_KEYS}.
 Write text in ${replyLang()}.
-Return JSON: {"recipes":[{"name":string,"cuisine":string,"desc":one sentence,"photo":key|null,"serves":number,"prep":minutes,"cook":minutes,"difficulty":"Easy"|"Medium"|"Hard","ings":[{"k":key|null,"name":string,"qty":household measure,"g":grams}],"prepSteps":[1-3 steps],"steps":[4-6 steps],"tip":leftover or storage tip,"alts":[{"from":string,"to":string,"effect":string}]}]}`);
-    const recs = (res?.recipes||[]).slice(0,3).map(fromSmart);
-    if (!recs.length) throw { code:"empty" };
-    renderRecipes(recs, "Recipes for your kitchen", `Built from ${myIngs.length} ingredients${diet.length ? " · " + diet.join(", ") : ""}. Tap a recipe for nutrition and full steps.`);
-  } catch(err){ renderRecipes(D.LOCAL_RECIPES.map((r,i) => fromSmart({ ...r, id:"local"+i })), "Recipe ideas", errMsg(err) + " Showing built-in recipes instead."); }
-  btn.disabled = false; btn.textContent = "Generate recipes";
+Return JSON for ONE recipe: {"name":string,"cuisine":string,"desc":one sentence,"photo":key|null,"serves":number,"prep":minutes,"cook":minutes,"difficulty":"Easy"|"Medium"|"Hard","ings":[{"k":key|null,"name":string,"qty":household measure,"g":grams}],"prepSteps":[4-8 detailed preparation steps: soaking, washing, chopping sizes, pastes, marinating, with times],"steps":[4-6 steps],"tip":leftover or storage tip,"alts":[{"from":string,"to":string,"effect":string}]}`;
+  const angles = ["Option 1: a quick everyday main dish.", "Option 2: a rice, grain or one-pot dish.", "Option 3: a lighter, vegetable-forward dish, side or snack.", "Option 4: a soup, stew or curry.", "Option 5: a breakfast, snack or light meal.", "Option 6: a dessert or drink, only if it suits the answers; otherwise another everyday dish."];
+  let ok = 0, hidden = 0, firstErr = null; const usedPhotos = new Set();
+  await Promise.all(angles.map((a, i) => askJSON(`${base}\n${a} Make it clearly different from the other two options.`)
+    .then(async r => { if (!r?.name || !r?.ings?.length) throw { code:"empty" };
+      r.photo = pickDishPhoto(r, usedPhotos); if (r.photo) usedPhotos.add(r.photo);
+      const cw = null;   // online photo lookup is off: recipes use the built-in dish photos or the plain panel
+      const R = reg(fromSmart(r)); if (cw) R.img = { type:"photo", src:cw.src, alt:r.name, credit:cw }; const slot = $(`#rslot${i}`);
+      if (conflictsOf(R, prof).length) { hidden++; slot?.remove(); return; }   // safety: drop anything that conflicts with the answers
+      ok++; smartBatch.push(R); if (slot) slot.outerHTML = recipeCard(R, i); })
+    .catch(err => { firstErr = firstErr || err; $(`#rslot${i}`)?.remove(); })));
+  const note = `Built from ${myIngs.length} ingredients${prof.diet ? " · " + prof.diet : ""}. Tap a recipe for nutrition and full steps.`;
+  if (ok) $("#recNote").textContent = note + (hidden ? ` ${hidden} suggestion${hidden>1?"s were":" was"} hidden because ${hidden>1?"they conflict":"it conflicts"} with your answers.` : "") + (ok < 3 && !hidden ? ` (${3-ok} couldn't be written this time.)` : "");
+  else if (hidden) renderRecipes([], "Recipes for your kitchen", `All suggestions conflicted with your allergies or diet. Try fewer ingredients or change your answers.`);
+  else renderRecipes([], "Your recipes", firstErr ? errMsg(firstErr) : "No suitable recipe could be written from these answers. Try adding more ingredients or changing your answers.");
+  if (ok) chefAfterBatch();
+  delete btn.dataset.busy; updGenBtn();
 });
 
 /* ---------- Fusion ---------- */
 const SHARED = ["saffron","cardamom","dates","ghee","rose_water","dried_lime","cinnamon","basmati_rice","garam_masala","tamarind","pistachio","yoghurt"];
-$("#sharedPantry").innerHTML = SHARED.map(k => `<span class="it"><img src="${ingPhoto(k)}" alt="">${esc(ingName(k))}</span>`).join("");
 const pSrc = ([t,k]) => `img/${t}/${k}.jpg`;
 function fromFusion(f){
   const ings = typeof f.ings === "string" ? parseIngs(f.ings) : aiIngs(f.ings);
@@ -521,8 +707,6 @@ function fromFusion(f){
 }
 const FZ = D.FUSION.map(fromFusion);
 let fzFilter = "all";
-$("#fzFilters").innerHTML = [["all","All"],["savoury","Savoury"],["sweet","Sweet"],["healthy","Healthy"]].map(([k,l]) => `<button class="chip" data-f="${k}" aria-pressed="${k===fzFilter}">${l}</button>`).join("");
-$("#fzFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; fzFilter = b.dataset.f; $$("#fzFilters .chip").forEach(c => c.setAttribute("aria-pressed", c === b)); renderFz(); });
 function renderFz(){
   const list = FZ.filter(R => fzFilter === "all" || (fzFilter === "healthy" ? R.healthy : R.type === fzFilter));
   $("#fzCards").innerHTML = list.map((R,i) => recipeCard(reg(R), i, { badge: R.type === "sweet" ? "Sweet" : R.healthy ? "Healthy" : "Savoury", badgeCls: R.healthy ? "green" : "saf" })).join("");
@@ -530,17 +714,13 @@ function renderFz(){
 let leftovers = store.get("leftovers", ["cooked_rice","dates","yoghurt"].map(k => ({ k, name:ingName(k) })));
 function renderLeftovers(){
   $("#loList").innerHTML = leftovers.length ? leftovers.map((l,i) => `<span class="lo">${thumb(l.k, l.name)}${esc(l.name)}<button type="button" data-i="${i}" aria-label="Remove ${esc(l.name)}">×</button></span>`).join("") : `<span class="note">Nothing added yet. Leave it empty and REPLATE will pick a pairing for you.</span>`;
-  $("#loPantry").innerHTML = SHARED.concat(["cooked_rice","paneer","chicken","chickpeas","carrot","vermicelli","egg","fish","lamb","coconut","oats","khubz"]).filter((k,i,a) => a.indexOf(k) === i)
-    .map(k => `<button type="button" class="tile" data-k="${k}" aria-pressed="${leftovers.some(l => l.k === k)}"><img src="${ingPhoto(k)}" alt="" loading="lazy">${esc(ingName(k))}</button>`).join("");
   store.set("leftovers", leftovers);
 }
 $("#loList").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) { leftovers.splice(+b.dataset.i,1); renderLeftovers(); } });
-$("#loPantry").addEventListener("click", e => { const t = e.target.closest(".tile"); if (!t) return; const k = t.dataset.k;
-  if (leftovers.some(l => l.k === k)) leftovers = leftovers.filter(l => l.k !== k); else leftovers.push({ k, name:ingName(k) }); renderLeftovers(); });
 function addLo(){ const v = $("#loAdd").value.trim(); if (!v) return; const k = matchKey(v); if (!(k && leftovers.some(l => l.k === k))) leftovers.push({ k, name: k ? ingName(k) : v }); $("#loAdd").value = ""; renderLeftovers(); }
 $("#loAddBtn").onclick = addLo; $("#loAdd").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addLo(); } });
 let fzMine = store.get("fzMine", []);
-function renderFzMine(){ $("#fzMineHead").hidden = !fzMine.length; $("#fzMine").innerHTML = fzMine.map((R,i) => recipeCard(reg(R), i, { badge:"AI creation", badgeCls:"saf" })).join(""); }
+function renderFzMine(){ if (!$("#fzMine")) return; $("#fzMineHead").hidden = !fzMine.length; $("#fzMine").innerHTML = fzMine.map((R,i) => recipeCard(reg(R), i, { badge:"AI creation", badgeCls:"saf" })).join(""); }
 const IN_LIB = dishLibrary(null, c => c === "in"), AE_LIB = dishLibrary(null, c => c !== "in");
 async function generateFusion(useLeftovers){
   const go = $("#fzGo"), sp = $("#fzSurprise"); go.disabled = sp.disabled = true; $("#fzMsg").innerHTML = loadingHTML("Pairing the two kitchens…");
@@ -558,16 +738,56 @@ Preferences: course ${$("#fzCourse").value}; ${$("#fzStyle").value}; Indian side
 PHOTOS: "inPhoto" must be the key of the real Indian parent dish from: ${IN_LIB}. "aePhoto" must be the closest real Emirati/Arabian parent dish from: ${AE_LIB}. Labels name exactly what each photo shows.
 INGREDIENTS for the whole recipe with grams; use a key from this list when it matches, else null: ${ING_KEYS}.
 Write all text in ${replyLang()}.
-Return JSON: {"feasible":boolean,"reason":string|null,"name":string,"tagline":one sentence,"type":"sweet"|"savoury","healthy":boolean,"region":"<Indian region> × Emirati","inPhoto":key,"inLabel":string,"aePhoto":key,"aeLabel":string,"inInspo":2 sentences,"aeInspo":2 sentences,"how":2-3 sentences,"works":2-3 sentences on why the flavours, textures and techniques are compatible,"serves":number,"prep":minutes,"cook":minutes,"difficulty":"Easy"|"Medium"|"Hard","ings":[{"k":key|null,"name":string,"qty":string,"g":number}],"prepSteps":[2-4],"steps":[5-8 clear steps],"alts":[{"from":string,"to":string,"effect":"healthier swap and how taste/nutrition change"}]}`, { modelTier:"default" });
+Return JSON: {"feasible":boolean,"reason":string|null,"name":string,"tagline":one sentence,"type":"sweet"|"savoury","healthy":boolean,"region":"<Indian region> × Emirati","inPhoto":key,"inLabel":string,"aePhoto":key,"aeLabel":string,"inInspo":2 sentences,"aeInspo":2 sentences,"how":2-3 sentences,"works":2-3 sentences on why the flavours, textures and techniques are compatible,"serves":number,"prep":minutes,"cook":minutes,"difficulty":"Easy"|"Medium"|"Hard","ings":[{"k":key|null,"name":string,"qty":string,"g":number}],"prepSteps":[4-8 detailed preparation steps: soaking, washing, chopping sizes, pastes, marinating, with times],"steps":[5-8 clear steps],"alts":[{"from":string,"to":string,"effect":"healthier swap and how taste/nutrition change"}]}`);
     if (!r?.name) throw { code:"empty" };
     const inK = D.DISH[r.inPhoto] ? r.inPhoto : "biryani", aeK = D.DISH[r.aePhoto] ? r.aePhoto : "machboos";
     const R = fromFusion({ ...r, id:uid("fz"), photos:[["d",inK,r.inLabel||D.DISH[inK][0]],["d",aeK,r.aeLabel||D.DISH[aeK][0]]], aiAlts:r.alts, alts:[] });
-    fzMine.unshift(R); fzMine = fzMine.slice(0,12); store.set("fzMine", fzMine); renderFzMine();
+    fzMine.unshift(R); store.set("fzMine", fzMine); renderFzMine();
     $("#fzMsg").innerHTML = r.feasible === false ? `<div class="msg warn"><b>Those leftovers don't make a natural fusion.</b> ${esc(r.reason||"")} Here's the closest dish that works.</div>` : `Created <b>${esc(R.name)}</b>.`;
     openRecipe(R);
-  } catch(e){ $("#fzMsg").innerHTML = `<div class="msg">${esc(errMsg(e))} Try one of the signature recipes above in the meantime.</div>`; }
+  } catch(e){ $("#fzMsg").innerHTML = `<div class="msg">${esc(errMsg(e))} Try one of the signature recipes below in the meantime.</div>`; }
   go.disabled = sp.disabled = false;
 }
+/* Healthy fusion menu: 25 dishes; full recipes are written by Claude on request and kept */
+const HF_COURSES = [["plates","Small plates, dips & salads"],["mains","Healthy mains & grills"],["sides","Soups, stews & sides"],["sweet","Desserts & drinks"]];
+let hfFilter = "all", hfBusy = false, hfCache = store.get("hfCache", {});
+function hfCard(h){
+  const n = D.HEALTHY.indexOf(h) + 1, have = !!hfCache[`hf-${n}`];
+  return `<article class="rcard"><div class="pic"><img class="ph" src="img/${h[3]}.jpg" alt="${esc(h[1])}" loading="lazy"><span class="tag green badge">No. ${n}</span></div>
+    <div class="bd"><h3>${esc(h[1])}</h3><p class="desc">${esc(h[2])}</p>
+    <div class="foot"><span class="note">${have ? "Recipe ready" : ""}</span><button class="btn ${have ? "btn-ghost" : "btn-saffron"} btn-sm" data-hf="${n}"${hfBusy && !have ? " disabled" : ""}>${have ? "View recipe" : "Get full recipe"}</button></div></div></article>`;
+}
+function renderHf(){
+  $("#hfList").innerHTML = HF_COURSES.filter(([k]) => hfFilter === "all" || hfFilter === k).map(([k,l]) => {
+    const list = D.HEALTHY.filter(h => h[0] === k);
+    return `<section class="meal-group"><div class="mg-head"><h3>${l}</h3><span class="note">${list.length} dishes</span></div><div class="cards">${list.map(hfCard).join("")}</div></section>`;
+  }).join("");
+}
+async function openHealthy(n, btn){
+  const id = `hf-${n}`; if (hfCache[id]) { openRecipe(reg(hfCache[id])); return; }
+  if (hfBusy) return;
+  if (!cap.sample) return;
+  const [course, name, desc] = D.HEALTHY[n-1];
+  hfBusy = true; renderHf(); const b = $(`[data-hf="${n}"]`); if (b) b.textContent = "Writing recipe…";
+  $("#hfMsg").innerHTML = loadingHTML(`Writing the full recipe for ${name}…`);
+  try {
+    const r = await askJSON(`You are REPLATE's healthy Indian × Arabic fusion chef. Write the complete home recipe for this exact dish, keeping to its description:
+"${name}": ${desc}
+Keep it genuinely healthy: lean proteins, whole grains, legumes, vegetables, grilling/baking/steaming, little added fat, no refined sugar. Practical to cook at home in India or the UAE. Serves 4.
+PHOTOS: "inPhoto" must be the key of the closest real Indian parent dish from: ${IN_LIB}. "aePhoto" must be the closest real Emirati/Arabian parent dish from: ${AE_LIB}. Labels name exactly what each photo shows.
+INGREDIENTS for the whole recipe with grams; use a key from this list when it matches, else null: ${ING_KEYS}.
+Write all text in ${replyLang()}.
+Return JSON: {"tagline":one sentence,"region":"<Indian side> × <Arabic side>","inPhoto":key,"inLabel":string,"aePhoto":key,"aeLabel":string,"inInspo":2 sentences,"aeInspo":2 sentences,"how":2-3 sentences,"works":2-3 sentences on why the flavours work together,"serves":number,"prep":minutes,"cook":minutes,"difficulty":"Easy"|"Medium"|"Hard","ings":[{"k":key|null,"name":string,"qty":string,"g":number}],"prepSteps":[4-8 detailed preparation steps: soaking, washing, chopping sizes, pastes, marinating, with times],"steps":[5-8 clear cooking steps],"alts":[{"from":string,"to":string,"effect":"how nutrition and taste change"}]}`);
+    if (!r?.ings?.length) throw { code:"empty" };
+    const inK = D.DISH[r.inPhoto] ? r.inPhoto : "dal_tadka", aeK = D.DISH[r.aePhoto] ? r.aePhoto : "hummus";
+    const R = fromFusion({ ...r, id, name, healthy:true, type: course === "sweet" ? "sweet" : "savoury", region: r.region || "Indian × Arabic",
+      photos:[["d",inK,r.inLabel||D.DISH[inK][0]],["d",aeK,r.aeLabel||D.DISH[aeK][0]]], aiAlts:r.alts, alts:[] });
+    hfCache[id] = R; store.set("hfCache", hfCache); $("#hfMsg").innerHTML = "";
+    hfBusy = false; renderHf(); openRecipe(reg(R)); return;
+  } catch(e){ $("#hfMsg").innerHTML = `<div class="msg">${esc(errMsg(e))}</div>`; }
+  hfBusy = false; renderHf();
+}
+
 $("#fzGo").onclick = () => generateFusion(true);
 $("#fzSurprise").onclick = () => generateFusion(false);
 
@@ -576,7 +796,7 @@ let qPhoto = null;
 wireDrop($("#qDrop"), $("#qFile"), files => {
   qPhoto = files[0] || null; if (!qPhoto) return;
   const img = $("#qPreview"); img.src = URL.createObjectURL(qPhoto); img.hidden = false;
-  $("#qBtn").disabled = false; $("#qMsg").textContent = cap.images ? "" : "Photo analysis needs the page open on claude.ai with Claude access allowed.";
+  $("#qBtn").disabled = false; $("#qMsg").textContent = "";
 });
 const VERD = { fresh:["fresh","Fresh · safe to eat"], soon:["soon","Use within a day"], discard:["discard","Discard · not safe"] };
 function gauge(score, cls){
@@ -585,22 +805,20 @@ function gauge(score, cls){
 }
 function renderQuality(q, src, example){
   const [cls,label] = VERD[q.verdict] || VERD.soon;
-  $("#qResult").innerHTML = `${example?`<p class="example-flag" style="margin-bottom:12px">Example result · upload a photo for yours</p>`:""}
-    <div class="verdict">${src?`<img class="q-photo" src="${src}" alt="">`:""}${gauge(q.score, cls)}<div style="display:grid;gap:8px;min-width:0;flex:1"><h2 style="font-size:1.55rem">${esc(q.item)}</h2><span><span class="pill ${cls}">${label}</span></span><p class="muted">${esc(q.summary)}</p></div></div>
+  $("#qResult").innerHTML = `<div class="verdict">${src?`<img class="q-photo" src="${src}" alt="">`:""}${gauge(q.score, cls)}<div style="display:grid;gap:8px;min-width:0;flex:1"><h2 style="font-size:1.55rem">${esc(q.item)}</h2><span><span class="pill ${cls}">${label}</span></span><p class="muted">${esc(q.summary)}</p></div></div>
     <div class="signs">${(q.signs||[]).map(s=>`<div><b>${esc(s.label)}</b>${esc(s.value)}</div>`).join("")}</div>
     <div class="signs"><div><b>What to do</b>${esc(q.advice)}</div><div><b>How to store</b>${esc(q.storage)}</div></div>`;
 }
-renderQuality({ item:"Bananas, 5 days old", verdict:"soon", score:58, summary:"Peel is heavily speckled with brown sugar spots. No mould, splits or leaking. The flesh is likely soft and very sweet.",
-  signs:[{label:"Colour",value:"Yellow with dense brown speckling"},{label:"Surface",value:"Intact peel, no mould"},{label:"Texture",value:"Likely soft; stem end slightly dry"},{label:"Smell to check",value:"Sweet is fine; fermented or sour means discard"}],
-  advice:"Bake into banana bread, blend into a lassi, or slice and freeze for smoothies today.", storage:"Keep away from other fruit. Peel and freeze in a bag if you can't use them within a day." }, "img/i/banana.jpg", true);
 $("#qBtn").onclick = async () => {
-  if (!qPhoto) return; const b = $("#qBtn"); b.disabled = true; $("#qResult").innerHTML = loadingHTML("Checking colour, surface and texture…");
+  if (!qPhoto) return; const b = $("#qBtn"); b.disabled = true; $("#qResult").hidden = false; $("#qResult").innerHTML = loadingHTML("Checking colour, surface and texture…");
   try {
-    if (!cap.images) throw { code:"unavailable" };
+    if (!cap.sample) throw { code:"unavailable" };
+    const caps = await cap.sample.limits().catch(() => null);   // checked again on each press, not only at page load
+    if (!caps?.images) throw { code:"images_unavailable" };
     const q = await askJSON(`You are a food safety assistant. Examine the food in this photo and judge its freshness for home use. Be cautious: mould on soft foods, slime or signs of spoilage mean discard. Write text in ${replyLang()}.
 Return JSON: {"item":string,"verdict":"fresh"|"soon"|"discard","score":0-100,"summary":1-2 sentences,"signs":[{"label":"Colour"|"Surface"|"Texture"|"Smell to check","value":string}],"advice":string,"storage":string}`, { images:[qPhoto] });
     renderQuality(q, $("#qPreview").src, false);
-  } catch(e){ $("#qResult").innerHTML = `<p class="muted">${esc(errMsg(e))}</p>`; }
+  } catch(e){ $("#qResult").innerHTML = `<p class="muted">${esc(errMsg(e) || "We couldn't check this photo. Please try again.")}</p>`; }
   b.disabled = false;
 };
 
@@ -631,11 +849,7 @@ function countFor(v){ const m = careState.meals; return v === "all" ? m.length :
 function renderCareNav(){
   $("#careNav").innerHTML = NAV.map(([k,l,d], i) => `${i===1||i===6?'<div class="sep"></div>':""}<button data-v="${k}" aria-current="${careView===k?"page":"false"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${l}${countFor(k)!==""?`<span class="n">${countFor(k)}</span>`:""}</button>`).join("");
 }
-$("#careNav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; careView = b.dataset.v; carePage = 1; careCat = "all"; closeCareMenu(); renderCare(); window.scrollTo({ top:0 }); });
-$("#careMenu").onclick = () => { const o = $("#careSide").classList.toggle("open"); $("#careMenu").setAttribute("aria-expanded", o); scrim.classList.toggle("on", o); };
 function closeCareMenu(){ if ($("#careSide").classList.contains("open")) { $("#careSide").classList.remove("open"); $("#careMenu").setAttribute("aria-expanded","false"); if (!drawer.classList.contains("on")) scrim.classList.remove("on"); } }
-scrim.addEventListener("click", closeCareMenu);
-$$(".textsize button").forEach(b => b.onclick = () => { $$(".textsize button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#careRoot").classList.toggle("xl", b.dataset.size === "xl"); });
 function profileChips(p){
   const t = [];
   if (p.example) t.push("Example profile");
@@ -669,19 +883,22 @@ function renderCare(){
   else if (careView === "dashboard") V.innerHTML = dashView();
   else V.innerHTML = catView(careView);
 }
-$("#careRoot").addEventListener("click", e => { if (e.target.closest("[data-edit]")) { careView = "profile"; renderCare(); window.scrollTo({ top:0 }); } });
 function mealCard(R, i){ return recipeCard(reg(R), i, { badge:CAT_LABEL[R.cat], badgeCls:"green", why:R.why, cls:"mcard" }); }
 const sorters = { rec:null, kcal:(a,b) => nut(a)[0]-nut(b)[0], protein:(a,b) => nut(b)[1]-nut(a)[1], fibre:(a,b) => nut(b)[4]-nut(a)[4], iron:(a,b) => nut(b)[5]-nut(a)[5], calcium:(a,b) => nut(b)[6]-nut(a)[6] };
 const nutCache = new WeakMap(); const nut = R => { if (!nutCache.has(R)) nutCache.set(R, nutrition(R.ings, R.serves).v); return nutCache.get(R); };
+const GROUP_LABEL = { breakfast:"Breakfast", lunch:"Lunch", dinner:"Dinner", snacks:"Healthy snacks", dessert:"Desserts" };
+const GROUP_ICON = c => (NAV.find(n => n[0] === c) || NAV.find(n => n[0] === "snacks"))[2];
 function allView(){
-  let list = careState.meals.filter(m => careCat === "all" || m.cat === careCat);
-  if (sorters[careSort]) list = [...list].sort(sorters[careSort]);
-  const per = 9, pages = Math.max(1, Math.ceil(list.length / per)); carePage = Math.min(carePage, pages);
-  const shown = list.slice((carePage-1)*per, carePage*per);
-  return `<div class="toolbar"><div class="chips" id="careCats">${[["all","All"],...CAT_PLAN.map(([k]) => [k, CAT_LABEL[k] + (k==="snacks"?"s":k==="dessert"?"s":"")])].map(([k,l]) => `<button class="chip" data-cat="${k}" aria-pressed="${careCat===k}">${l} <span class="note">${k==="all"?careState.meals.length:careState.meals.filter(m=>m.cat===k).length}</span></button>`).join("")}</div>
-    <label class="row" style="gap:8px"><span class="note">Sort</span><select class="field" id="careSort" style="width:auto">${[["rec","Recommended order"],["kcal","Fewest calories"],["protein","Most protein"],["fibre","Most fibre"],["iron","Most iron"],["calcium","Most calcium"]].map(([k,l]) => `<option value="${k}"${k===careSort?" selected":""}>${l}</option>`).join("")}</select></label></div>
-    <div class="cards" style="margin-top:16px">${shown.map(mealCard).join("") || `<div class="empty">No meals in this category yet.</div>`}</div>
-    ${pages > 1 ? `<div class="pager" id="carePager">${Array.from({length:pages},(_,i) => `<button aria-current="${i+1===carePage}" data-pg="${i+1}">${i+1}</button>`).join("")}</div>` : ""}`;
+  const M = careState.meals, cats = careCat === "all" ? CAT_PLAN.map(([k]) => k) : [careCat];
+  const groups = cats.map(c => {
+    let list = M.filter(m => m.cat === c); if (!list.length) return "";
+    if (sorters[careSort]) list = [...list].sort(sorters[careSort]);
+    return `<section class="meal-group"><div class="mg-head"><span class="mg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${GROUP_ICON(c)}"/></svg></span><h3>${GROUP_LABEL[c]}</h3><span class="note">${list.length} meal${list.length>1?"s":""}</span></div>
+      <div class="cards">${list.map((R,i) => recipeCard(reg(R), i, { why:R.why, cls:"mcard" })).join("")}</div></section>`;
+  }).join("");
+  return `<div class="toolbar"><div class="chips" id="careCats">${[["all","All meals"],...CAT_PLAN.map(([k]) => [k, GROUP_LABEL[k]])].map(([k,l]) => `<button class="chip" data-cat="${k}" aria-pressed="${careCat===k}">${l} <span class="note">${k==="all"?M.length:M.filter(m=>m.cat===k).length}</span></button>`).join("")}</div>
+    <label class="row" style="gap:8px"><span class="note">Sort within each group</span><select class="field" id="careSort" style="width:auto">${[["rec","Recommended order"],["kcal","Fewest calories"],["protein","Most protein"],["fibre","Most fibre"],["iron","Most iron"],["calcium","Most calcium"]].map(([k,l]) => `<option value="${k}"${k===careSort?" selected":""}>${l}</option>`).join("")}</select></label></div>
+    <div class="meal-groups">${groups || `<div class="empty">No meals in this category yet.</div>`}</div>`;
 }
 function catView(v){
   const cats = v === "snacks" ? ["snacks","dessert"] : [v];
@@ -710,51 +927,58 @@ function dashView(){
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th data-sort="name">Meal</th><th>Type</th>${NUT.map(([l,u],j) => `<th class="num" data-sort="${j}">${l.replace("Carbohydrates","Carbs").replace("Dietary fibre","Fibre").replace("Vitamin B12","B12").replace("Total fat","Fat")} (${u})</th>`).join("")}</tr></thead>
       <tbody>${rows.map(({R,n}) => `<tr><td><button class="lnk" data-open="${esc(R.id)}">${esc(R.name)}</button></td><td>${CAT_LABEL[R.cat]}</td>${n.map((v,j) => `<td class="num">${fmtN(v,j)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
 }
-$("#careView").addEventListener("click", e => {
-  const c = e.target.closest("[data-cat]"); if (c) { careCat = c.dataset.cat; carePage = 1; renderCare(); return; }
-  const g = e.target.closest("[data-pg]"); if (g) { carePage = +g.dataset.pg; renderCare(); $("#careTitle").scrollIntoView({ behavior:"smooth" }); return; }
-  const s = e.target.closest("th[data-sort]"); if (s) { tblSort = s.dataset.sort === "name" ? "name" : +s.dataset.sort; renderCare(); return; }
-  const o = e.target.closest(".opt-chip"); if (o) { const single = o.closest("[data-single]"); if (single) $$(".opt-chip", single).forEach(x => x.setAttribute("aria-pressed", x === o)); else o.setAttribute("aria-pressed", o.getAttribute("aria-pressed") !== "true"); }
-});
-$("#careView").addEventListener("change", e => {
-  if (e.target.id === "careSort") { careSort = e.target.value; carePage = 1; renderCare(); }
-  if (e.target.dataset.slot) { dash[e.target.dataset.slot] = e.target.value; renderCare(); }
-});
 const optChips = (name, list, sel, single) => `<div class="chips"${single?" data-single":""} data-name="${name}">${list.map(o => `<button type="button" class="chip opt-chip" aria-pressed="${(Array.isArray(sel)?sel:[sel]).includes(o)}">${esc(o)}</button>`).join("")}</div>`;
+const ACT = [["sedentary","Mostly sitting"],["light","Lightly active"],["moderate","Moderately active"],["active","Very active"]];
+let qzStep = 0, qzTotal = 0;
 function profileForm(p){
   const blank = p.example;
   const v = (k, d="") => blank ? d : esc(p[k] ?? d);
-  return `<form class="panel" id="careForm">
-    <div class="fsec"><h3>About you</h3>
-      ${blank ? `<p class="msg">The example profile is shown below so you can see how it works. Replace it with your own details.</p>` : ""}
-      <div class="form-grid">
-        <div><label class="lbl" for="cf-age">Age</label><input class="field" id="cf-age" type="number" min="1" max="110" required value="${esc(p.age)}"></div>
-        <div><label class="lbl" for="cf-sex">Sex</label><select class="field" id="cf-sex"><option value="female"${p.sex!=="male"?" selected":""}>Female</option><option value="male"${p.sex==="male"?" selected":""}>Male</option></select></div>
-        <div><label class="lbl" for="cf-act">Activity</label><select class="field" id="cf-act">${[["sedentary","Mostly sitting"],["light","Lightly active"],["moderate","Moderately active"],["active","Very active"]].map(([k,l]) => `<option value="${k}"${p.activity===k?" selected":""}>${l}</option>`).join("")}</select></div>
-        <div><label class="lbl" for="cf-w">Weight (kg)</label><input class="field" id="cf-w" type="number" min="20" max="250" value="${esc(p.weight)}"></div>
-        <div><label class="lbl" for="cf-h">Height (cm)</label><input class="field" id="cf-h" type="number" min="90" max="230" value="${esc(p.height)}"></div>
-      </div></div>
-    <div class="fsec"><h3>What you eat</h3>
-      <fieldset><legend>Diet type</legend>${optChips("diet", OPTS.diet, p.diet, true)}</fieldset>
-      <fieldset><legend>Dietary requirements</legend>${optChips("reqs", OPTS.reqs, p.reqs||[])}</fieldset>
-      <fieldset><legend>Preferred cuisines</legend>${optChips("cuisines", OPTS.cuisines, p.cuisines||[])}</fieldset>
-      <div class="form-grid"><div class="span3"><label class="lbl" for="cf-likes">Foods you enjoy</label><input class="field" id="cf-likes" value="${v("likes", "")}" placeholder="e.g. dosa, dal, grilled fish, light dinners"></div></div></div>
-    <div class="fsec"><h3>Health and safety</h3>
-      <fieldset><legend>Health conditions</legend>${optChips("conditions", OPTS.conditions, p.conditions||[])}</fieldset>
-      <fieldset><legend>Food allergies and intolerances</legend>${optChips("allergies", OPTS.allergies, p.allergies||[])}</fieldset>
-      <div class="form-grid">
-        <div class="span3"><label class="lbl" for="cf-aother">Other allergies or intolerances</label><input class="field" id="cf-aother" value="${v("allergyOther")}" placeholder="e.g. mustard, mango"></div>
-        <div class="span3"><label class="lbl" for="cf-avoid">Foods you need to avoid</label><input class="field" id="cf-avoid" value="${v("avoid")}" placeholder="Separate with commas, e.g. brinjal, red meat, pickles"></div>
-      </div>
-      <fieldset><legend>Nutritional goals</legend>${optChips("goals", OPTS.goals, p.goals||[])}</fieldset>
-      <div><label class="lbl" for="cf-pro">Instructions from your doctor or dietitian</label><textarea class="field" id="cf-pro" placeholder="e.g. Limit potassium. No more than 30 g carbohydrate per meal.">${v("pro")}</textarea></div></div>
-    <div class="fsec"><div class="row"><button class="btn btn-primary" type="submit" id="cfGo">Save and create my 25 meals</button><span class="note">Takes about a minute. Every meal is checked against your allergies and diet before it is shown.</span></div><div id="cfProgress"></div></div>
+  const S = [
+    ["How old are you?", "Nutrition needs change with age.",
+      `<div class="row" style="flex-wrap:nowrap"><input class="field qz-num" id="cf-age" type="number" min="1" max="110" inputmode="numeric" value="${esc(p.age)}"><span class="note">years</span></div><p class="note qz-err" id="qzErr" hidden>Please enter an age between 1 and 110.</p>`],
+    ["What is your sex?", "Used to estimate your energy and iron needs.", optChips("sex", ["Female","Male"], p.sex === "male" ? "Male" : "Female", true)],
+    ["What are your height and weight?", "Used to estimate how much energy you need each day.",
+      `<div class="row"><div><label class="lbl" for="cf-h">Height (cm)</label><input class="field qz-num" id="cf-h" type="number" min="90" max="230" inputmode="numeric" value="${esc(p.height)}"></div><div><label class="lbl" for="cf-w">Weight (kg)</label><input class="field qz-num" id="cf-w" type="number" min="20" max="250" inputmode="numeric" value="${esc(p.weight)}"></div></div>`],
+    ["How active are you on a normal day?", "Pick the one closest to your usual day.", optChips("activity", ACT.map(a => a[1]), (ACT.find(a => a[0] === p.activity) || ACT[1])[1], true)],
+    ["Which diet do you follow?", "Pick the one that fits best.", optChips("diet", OPTS.diet, p.diet, true)],
+    ["Any other food rules?", "Tap all that apply, or press Next to skip.", optChips("reqs", OPTS.reqs, p.reqs||[])],
+    ["Do you have any health conditions?", "Tap all that apply, or press Next if none.", optChips("conditions", OPTS.conditions, p.conditions||[])],
+    ["Any food allergies or intolerances?", "Every meal is checked against these before it is shown.",
+      `${optChips("allergies", OPTS.allergies, p.allergies||[])}<label class="lbl" for="cf-aother" style="margin-top:16px">Anything else?</label><input class="field" id="cf-aother" value="${v("allergyOther")}" placeholder="e.g. mustard, mango">`],
+    ["Are there foods you need to avoid?", "Separate with commas, or press Next to skip.",
+      `<input class="field" id="cf-avoid" value="${v("avoid")}" placeholder="e.g. brinjal, red meat, pickles">`],
+    ["What should your meals help with?", "Tap all that apply.", optChips("goals", OPTS.goals, p.goals||[])],
+    ["What do you like to eat?", "Pick your favourite cuisines and add any foods you enjoy.",
+      `${optChips("cuisines", OPTS.cuisines, p.cuisines||[])}<label class="lbl" for="cf-likes" style="margin-top:16px">Foods you enjoy</label><input class="field" id="cf-likes" value="${v("likes")}" placeholder="e.g. dosa, dal, grilled fish, light dinners">`],
+    ["Any instructions from your doctor or dietitian?", "Optional. If you add any, they are followed exactly.",
+      `<textarea class="field" id="cf-pro" placeholder="e.g. Limit potassium. No more than 30 g carbohydrate per meal.">${v("pro")}</textarea><p class="note" style="margin-top:12px">Creating your plan takes about a minute. Every meal is checked against your allergies and diet before it is shown.</p>`],
+  ];
+  qzTotal = S.length; qzStep = Math.min(qzStep, qzTotal - 1);
+  const last = qzStep === qzTotal - 1;
+  return `<form class="panel qz" id="careForm" novalidate>
+    ${blank ? `<p class="msg" style="margin-bottom:18px">The answers start from the example profile. Change them to your own as you go.</p>` : ""}
+    <div class="qz-top"><span class="note" id="qzCount">Question ${qzStep+1} of ${qzTotal}</span><div class="qz-bar"><i id="qzFill" style="width:${(qzStep+1)/qzTotal*100}%"></i></div></div>
+    ${S.map(([q,h,html],i) => `<div class="qz-step" data-step="${i}"${i!==qzStep?" hidden":""}><h3 class="qz-q">${q}</h3>${h?`<p class="note">${h}</p>`:""}<div class="qz-a">${html}</div></div>`).join("")}
+    <div class="qz-nav"><button type="button" class="btn btn-ghost" data-qz="-1"${qzStep===0?" disabled":""}>← Back</button>
+      <button type="button" class="btn btn-primary" data-qz="1" id="qzNext"${last?" hidden":""}>Next →</button>
+      <button class="btn btn-primary" type="submit" id="cfGo"${last?"":" hidden"}>Create my 25 meals</button></div>
+    <div id="cfProgress"></div>
   </form>`;
 }
-$("#careView").addEventListener("submit", e => { if (e.target.id === "careForm") { e.preventDefault(); submitProfile(); } });
+function qzGo(d){
+  if (d > 0 && qzStep === 0) { const a = +$("#cf-age").value; if (!(a >= 1 && a <= 110)) { $("#qzErr").hidden = false; $("#cf-age").focus(); return; } $("#qzErr").hidden = true; }
+  qzStep = Math.max(0, Math.min(qzTotal - 1, qzStep + d));
+  const last = qzStep === qzTotal - 1;
+  $$(".qz-step").forEach(s => s.hidden = +s.dataset.step !== qzStep);
+  $("#qzCount").textContent = `Question ${qzStep+1} of ${qzTotal}`; $("#qzFill").style.width = `${(qzStep+1)/qzTotal*100}%`;
+  $('[data-qz="-1"]').disabled = qzStep === 0; $("#qzNext").hidden = last; $("#cfGo").hidden = !last;
+  const f = $(`.qz-step[data-step="${qzStep}"] input, .qz-step[data-step="${qzStep}"] textarea`); if (f) f.focus({ preventScroll:true });
+  $("#careTitle").scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
 function readProfile(){
   const sel = n => $$(`[data-name="${n}"] .opt-chip[aria-pressed="true"]`).map(b => b.textContent.trim());
-  return { age:+$("#cf-age").value || 40, sex:$("#cf-sex").value, activity:$("#cf-act").value, weight:+$("#cf-w").value || 60, height:+$("#cf-h").value || 160,
+  const actL = sel("activity")[0];
+  return { age:+$("#cf-age").value || 40, sex: sel("sex")[0] === "Male" ? "male" : "female", activity:(ACT.find(a => a[1] === actL) || ACT[1])[0], weight:+$("#cf-w").value || 60, height:+$("#cf-h").value || 160,
     diet: sel("diet")[0] || "Vegetarian", reqs:sel("reqs"), cuisines:sel("cuisines"), likes:$("#cf-likes").value.trim(), conditions:sel("conditions"), allergies:sel("allergies"),
     allergyOther:$("#cf-aother").value.trim(), avoid:$("#cf-avoid").value.trim(), goals:sel("goals"), pro:$("#cf-pro").value.trim() };
 }
@@ -765,10 +989,10 @@ Approximate daily targets: ${NUT.map(([l,u],j) => `${l} ${fmtN(T[j],j)} ${u}`).j
 }
 async function submitProfile(){
   const p = readProfile(), btn = $("#cfGo"), prog = $("#cfProgress");
-  btn.disabled = true;
+  btn.disabled = true; $('[data-qz="-1"]').disabled = true; qzStep = 0;
   if (!cap.sample) {
     const ex = D.EXAMPLE_MEALS.map(fromCare), ok = ex.filter(R => !conflictsOf(R, p).length);
-    careState = { profile:p, meals:ok, source:"filtered", removed:`AI meal generation needs this page open on claude.ai. Showing the ${ok.length} example meals that fit your profile${ex.length-ok.length ? ` (${ex.length-ok.length} were removed because they conflict with your allergies or diet)` : ""}.` };
+    careState = { profile:p, meals:ok, source:"filtered", removed: ex.length-ok.length ? `${ex.length-ok.length} example meal${ex.length-ok.length>1?"s were":" was"} removed because ${ex.length-ok.length>1?"they conflict":"it conflicts"} with your allergies or diet.` : null };
     saveCare(); careState.meals.forEach(reg); careView = "all"; dash = null; renderCare(); return;
   }
   const steps = [...CAT_PLAN.map(([k,n]) => [k, `${CAT_LABEL[k]}${k==="snacks"||k==="dessert"?"s":""} (${n})`]), ["check","Safety check against your allergies and diet"]];
@@ -792,25 +1016,29 @@ Return JSON: {"meals":[{"name":string,"photo":key,"desc":max 15 words,"why":stri
     return (res?.meals||[]).map(m => fromCare({ ...m, id:uid("c"), cat }));
   };
   try {
-    for (let i = 0; i < CAT_PLAN.length; i++) {
-      const [cat, n] = CAT_PLAN[i]; paint(i, i);
-      const got = await gen(cat, n);
-      got.forEach(R => { const c = conflictsOf(R, p); if (c.length) removed.push(`${R.name}: ${c[0]}`); else meals.push(R); });
-    }
+    // all five meal groups are written at the same time; each step ticks off as its group arrives
+    const doneCats = new Set();
+    const paintP = () => prog.innerHTML = `<div class="progress" style="margin-top:14px">${steps.map(([k,l],i) => { const d = doneCats.has(k), now = !d && (k !== "check" || doneCats.size >= CAT_PLAN.length); return `<div class="step ${d?"done":now?"now":""}"><i>${d?"✓":i+1}</i>${l}</div>`; }).join("")}</div>`;
+    paintP();
+    const settled = await Promise.allSettled(CAT_PLAN.map(([cat, n]) => gen(cat, n).finally(() => { doneCats.add(cat); paintP(); })));
+    const failed = settled.filter(s => s.status === "rejected");
+    if (failed.length === settled.length) throw failed[0].reason;
+    settled.forEach(s => s.status === "fulfilled" && s.value.forEach(R => { const c = conflictsOf(R, p); if (c.length) removed.push(`${R.name}: ${c[0]}`); else meals.push(R); }));
     paint(CAT_PLAN.length, CAT_PLAN.length);
     for (let tries = 0; tries < 2 && meals.length < 25; tries++) {
       const short = CAT_PLAN.map(([k,n]) => [k, n - meals.filter(m => m.cat === k).length]).filter(([,d]) => d > 0);
-      for (const [cat, d] of short) { const got = await gen(cat, d); got.forEach(R => { if (!conflictsOf(R, p).length) meals.push(R); else removed.push(R.name); }); }
+      const more = await Promise.allSettled(short.map(([cat, d]) => gen(cat, d)));
+      more.forEach(s => s.status === "fulfilled" && s.value.forEach(R => { if (!conflictsOf(R, p).length) meals.push(R); else removed.push(R.name); }));
     }
     paint(steps.length, steps.length);
     careState = { profile:p, meals, source:"ai", removed: removed.length ? `REPLATE removed ${removed.length} suggestion${removed.length>1?"s":""} that conflicted with your profile and replaced ${removed.length>1?"them":"it"}.` : null };
     saveCare(); meals.forEach(reg); careView = "all"; careCat = "all"; dash = null; renderCare(); window.scrollTo({ top:0 });
   } catch(e){ prog.innerHTML = `<div class="msg warn" style="margin-top:12px">${esc(errMsg(e))}${meals.length ? ` ${meals.length} meals were created before the error.` : ""}</div>`;
     if (meals.length) { careState = { profile:p, meals, source:"ai", removed:"Generation stopped early. Try again to complete all 25 meals." }; saveCare(); meals.forEach(reg); }
-    btn.disabled = false; }
+    btn.disabled = false; $('[data-qz="-1"]').disabled = false; qzStep = qzTotal - 1; }
 }
 async function loadCareDetail(R){
-  if (!cap.sample) { R.detailError = "The full method and personal explanation are written by AI. Open this page on claude.ai to load them. Nutrition and ingredients above are already complete."; if (drR === R) renderDrawer(); return; }
+  if (!cap.sample) { R.detailError = null; R.loading = false; if (drR === R) renderDrawer(); return; }
   R.loading = true; R.detailError = null; if (drR === R) renderDrawer();
   const p = careState.profile, n = nutrition(R.ings, 1).v;
   try {
@@ -819,14 +1047,14 @@ PERSON: ${profileText(p)}
 MEAL: ${R.name} (${CAT_LABEL[R.cat]}). One serving. Ingredients: ${R.ings.map(i => `${i.label} (${i.g} g)`).join("; ")}.
 Calculated nutrition per serving: ${NUT.map(([l,u],j) => `${l} ${fmtN(n[j],j)} ${u}`).join(", ")}.
 Use these exact numbers in explanations. No claims that food treats, cures or prevents disease. Alternatives must respect the person's allergies, diet and foods to avoid. Write in ${replyLang()}, in plain words.
-Return JSON: {"prepSteps":[2-4 preparation steps],"steps":[4-7 detailed cooking steps],"why":{"needs":string,"preferences":string,"nutrients":string,"benefits":string,"restrictions":string},"benefits":[{"nutrient":string,"text":string}],"alts":[{"from":string,"to":string,"effect":"how nutrition and taste change"}],"review":string|null (when a dietitian should check this specific meal for this person)}`);
+Return JSON: {"prepSteps":[4-8 detailed preparation steps: soaking, washing, chopping sizes, pastes, marinating, with times],"steps":[4-7 detailed cooking steps],"why":{"needs":string,"preferences":string,"nutrients":string,"benefits":string,"restrictions":string},"benefits":[{"nutrient":string,"text":string}],"alts":[{"from":string,"to":string,"effect":"how nutrition and taste change"}],"review":string|null (when a dietitian should check this specific meal for this person)}`);
     Object.assign(R, { prepSteps:d.prepSteps||[], steps:d.steps||[], aiWhy:d.why||{}, aiBenefits:d.benefits||[], aiAlts:d.alts||[], review:d.review||null, loading:false });
     saveCare(); if (saved[R.id]) { saved[R.id] = R; store.set("saved", saved); }
   } catch(e){ R.loading = false; R.detailError = errMsg(e); }
   if (drR === R) renderDrawer();
 }
 
-/* ---------- Cuisine Explorer ---------- */
+/* ---------- Cuisines (home page) ---------- */
 const CUISINE = [
   ["in","biryani","Telangana","Layered basmati and marinated meat, sealed and slow-cooked (dum) with saffron, fried onions and mint.","90 min"],
   ["in","masala_dosa","Karnataka","Crisp fermented rice-and-urad crepe folded around spiced potato, with coconut chutney and sambar.","40 min*"],
@@ -848,16 +1076,33 @@ const CUISINE = [
   ["ar","umm_ali","Egypt","Pastry baked in sweetened milk with nuts, raisins and coconut. A Gulf favourite at iftar.","45 min"],
 ];
 const CTABS = [["all","All dishes"],["in","Indian regional"],["ae","Emirati & Arabian"]];
-let cTab = store.get("cTab","all");
+const cTab = "all";   // cuisine tabs removed: always show every dish
 function renderCuisine(){
-  $("#cTabs").innerHTML = CTABS.map(([k,l]) => `<button role="tab" aria-selected="${k===cTab}" data-tab="${k}">${l}</button>`).join("");
   $("#cCards").innerHTML = CUISINE.filter(d => cTab === "all" || (cTab === "in" ? d[0] === "in" : d[0] !== "in")).map((d,i) => `<article class="rcard" style="animation-delay:${(i%6)*60}ms">
     <div class="pic"><img class="ph" src="${dishPhoto(d[1])}" alt="${esc(D.DISH[d[1]][0])}" loading="lazy"></div>
     <div class="bd"><span class="region">${esc(d[2])}</span><h3>${esc(D.DISH[d[1]][0])}</h3><p class="desc">${esc(d[3])}</p>
-    <div class="foot"><span class="note">⏱ ${d[4]}</span><button class="btn btn-ghost btn-sm" data-ask="${esc(D.DISH[d[1]][0])}">Get recipe</button></div></div></article>`).join("");
+    <div class="foot"><span class="note">⏱ ${d[4]}</span><button class="btn ${cuiCache["cu-"+d[1]] ? "btn-ghost" : "btn-primary"} btn-sm" data-cu="${d[1]}"${cuiBusy === d[1] ? " disabled" : ""}>${cuiBusy === d[1] ? "Writing recipe…" : cuiCache["cu-"+d[1]] ? "View recipe" : "Show recipe"}</button></div></div></article>`).join("");
 }
-$("#cTabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { cTab = b.dataset.tab; store.set("cTab", cTab); renderCuisine(); } });
-$("#cCards").addEventListener("click", e => { const b = e.target.closest("[data-ask]"); if (b) { openChat(); sendChat(`Give me a home recipe for ${b.dataset.ask} for 4 people, with ingredients and steps.`); } });
+/* Full recipes for the home-page dishes: written once by Claude into the recipe panel, then kept */
+let cuiCache = store.get("cuiCache", {}), cuiBusy = null;
+async function openCuisine(key){
+  const id = "cu-" + key; if (cuiCache[id]) { openRecipe(reg(cuiCache[id])); return; }
+  if (cuiBusy) return;
+  const d = CUISINE.find(x => x[1] === key), name = D.DISH[key][0];
+  if (!cap.sample) return;
+  cuiBusy = key; renderCuisine(); $("#cMsg").innerHTML = "";
+  try {
+    const r = await askJSON(`You are REPLATE, a home-cooking assistant for Indian, Emirati and Arabian food. Write the complete, authentic home recipe for ${name} (${d[2]}): ${d[3]}
+Serves 4. Practical for a home kitchen in India or the UAE.
+INGREDIENTS: every ingredient for the whole recipe with grams. Use a key from this list when it matches, else null: ${ING_KEYS}.
+Write text in ${replyLang()}.
+Return JSON: {"desc":one sentence,"serves":4,"prep":minutes,"cook":minutes,"difficulty":"Easy"|"Medium"|"Hard","ings":[{"k":key|null,"name":string,"qty":household measure,"g":grams}],"prepSteps":[4-8 detailed preparation steps: soaking, washing, chopping sizes, pastes, marinating, with times],"steps":[5-8 clear cooking steps],"tip":serving, leftover or storage tip,"alts":[{"from":string,"to":string,"effect":"healthier swap and how taste/nutrition change"}]}`);
+    if (!r?.ings?.length) throw { code:"empty" };
+    const R = fromSmart({ ...r, id, name, photo:key, cuisine:d[2], desc: r.desc || d[3] });
+    cuiCache[id] = R; store.set("cuiCache", cuiCache); cuiBusy = null; renderCuisine(); openRecipe(reg(R)); return;
+  } catch(e){ $("#cMsg").innerHTML = `<div class="msg">${esc(errMsg(e))}</div>`; }
+  cuiBusy = null; renderCuisine();
+}
 
 /* ---------- Credits ---------- */
 let creditsLoaded = false;
@@ -885,12 +1130,28 @@ $("#fab").onclick = () => chat.classList.contains("open") ? closeChat() : openCh
 $("#chatClose").onclick = closeChat;
 const SYS = lang => `You are REPLATE Chef, a warm, practical cooking assistant focused on Indian, Emirati/Arabian and Indian–Emirati fusion home cooking and on reducing food waste. Answer cooking, food storage, substitution and nutrition questions concisely (under 150 words unless a full recipe is requested). Use short lists for recipes. Never claim a food treats or cures disease. Politely steer off-topic questions back to food. Reply in ${lang}.`;
 async function streamAnswer(hist, lang, el){
-  if (!cap.sample) { el.textContent = "I can only answer when this page is open on claude.ai with Claude access allowed. Meanwhile, browse the Cuisine Explorer or the fusion recipes."; return null; }
-  const input = [{ role:"user", content: SYS(lang) + "\n\nUser: " + hist[0].content }, ...hist.slice(1)];
+  if (!cap.sample) { el.textContent = "Sorry, I can't answer right now. Please try again in a moment."; return null; }
+  const input = [{ role:"user", content: SYS(lang) + recipeChatCtx() + "\n\nUser: " + hist[0].content }, ...hist.slice(1)];
   try { const res = await cap.sample(input, { cache:false, onText: ({text}) => { el.textContent = text; el.parentElement.scrollTop = el.parentElement.scrollHeight; } }); el.textContent = res.text; return res.text; }
   catch(e){ el.textContent = errMsg(e); return null; }
 }
-let chatBusy = false;
+/* The chat helper knows the Smart Recipes results: their ingredients, steps and the cook's own ingredients */
+function recipeChatCtx(){
+  if (!smartBatch.length) return "";
+  const list = smartBatch.map((R, i) => `${i+1}. ${R.name} (serves ${R.serves}).
+   Ingredients: ${R.ings.map(x => x.label + (x.g ? ` (${fmtN(x.g, 1)} g)` : "")).join("; ")}.
+   Steps: ${(R.steps || []).join(" ")}`).join("\n");
+  return `\n\nThe cook has just been given these recipes. Use them when answering questions about ingredients, substitutes or skipping an item. For a missing ingredient, say whether the dish still works without it, suggest the best substitute (ideally from what the cook already has), and name one clear recommendation.
+Ingredients the cook has: ${myIngs.map(i => `${i.name} ${i.qty} ${i.unit}`).join("; ") || "not listed"}.
+RECIPES:
+${list}`;
+}
+function chefAfterBatch(){
+  if (!$("#fab .badge")) $("#fab").insertAdjacentHTML("beforeend", '<span class="badge"></span>');
+  $("#chatSugs").innerHTML = ["Can I skip an ingredient I don't have?", "What can I use instead of yoghurt?", "Which recipe is best with what I have?"].map(s => `<button type="button">${s}</button>`).join("");
+  $("#chatSugs").hidden = false;
+  bubble(msgs, "ai", "Your recipes are ready. Ask me about any of them, for example: \"Can I skip yogurt, or is there an alternative?\"");
+}let chatBusy = false;
 async function sendChat(q){
   q = q.trim(); if (!q || chatBusy) return; chatBusy = true; $("#chatSugs").hidden = true;
   bubble(msgs, "me", q); history.push({ role:"user", content:q });
@@ -902,14 +1163,31 @@ async function sendChat(q){
 $("#chatForm").addEventListener("submit", e => { e.preventDefault(); const i = $("#chatInput"); sendChat(i.value); i.value = ""; });
 
 /* ---------- Voice ---------- */
-const VLANGS = [["en","English","English"],["hi","हिन्दी","Hindi"],["ar","العربية","Arabic"],["ta","தமிழ்","Tamil"],["ml","മലയാളം","Malayalam"],["ur","اردو","Urdu"]];
-let vLang = store.get("vLang","en");
-function renderVLangs(){ $("#vLangs").innerHTML = VLANGS.map(([k,n,e]) => `<button aria-pressed="${k===vLang}" data-l="${k}"><b>${n}</b><span>${e}</span></button>`).join(""); }
-$("#vLangs").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (b) { vLang = b.dataset.l; store.set("vLang",vLang); renderVLangs(); } });
+const VLANGS = [
+  ["en","English","English","How do I make dosa batter without a grinder?"],
+  ["hi","हिन्दी","Hindi","बिना ग्राइंडर के डोसा का घोल कैसे बनाएँ?"]];
+let vLang = store.get("vLang","en"); if (!VLANGS.some(l => l[0] === vLang)) vLang = "en";
+const vL = () => VLANGS.find(l => l[0] === vLang);
+const noDictation = new Set();   // languages the speech service turned down this session
+let dictLang = null, dictOff = false, micDenied = false;
+function renderVLangs(){
+  $("#vLangs").innerHTML = VLANGS.map(([k,n,e]) => `<button aria-pressed="${k===vLang}" data-l="${k}"><b>${n}</b><span>${e}${noDictation.has(k) ? " · type only" : ""}</span></button>`).join("");
+  $("#vInput").placeholder = `Or type your question in ${vL()[2]}`;
+  micStatus();
+}
+$("#vLangs").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (b && !$("#micBtn").classList.contains("live")) { vLang = b.dataset.l; store.set("vLang", vLang); renderVLangs(); } });
+function micStatus(){
+  const btn = $("#micBtn"), L = vL(), st = $("#micState"), note = $("#micNote");
+  if (btn.classList.contains("live")) return;
+  if (!cap.dictation || dictOff) { btn.disabled = true; st.textContent = "Voice input isn't available in this browser"; note.textContent = "You can still type your question below."; return; }
+  if (micDenied) { btn.disabled = true; st.textContent = "Microphone access was declined"; note.textContent = "You can allow it from the artifact's Permissions menu, or type your question below."; return; }
+  if (noDictation.has(vLang)) { btn.disabled = true; st.textContent = `Voice input doesn't support ${L[2]} yet`; note.textContent = `Type your question in ${L[2]} below. The answer will still be written and read aloud in ${L[2]}.`; return; }
+  btn.disabled = false; st.textContent = `Tap to speak in ${L[2]}`; note.textContent = `Try: "${L[3]}"`;
+}
 const convo = $("#vConvo");
 let vHist = [], partialEl = null, vBusy = false, finalText = "";
-function vIntro(){ convo.innerHTML = ""; bubble(convo, "ai", "Namaste, marhaba, hello! Ask me how to cook something, what to swap, or how to store leftovers."); }
-$("#vClear").onclick = () => { vHist = []; vIntro(); cap.tts?.stop?.(); };
+function vIntro(){ convo.innerHTML = ""; bubble(convo, "ai", "Namaste, hello! Ask me how to cook something, what to swap, or how to store leftovers."); }
+$("#vClear").onclick = () => { vHist = []; vIntro(); cap.tts?.stop?.().catch(() => {}); };
 async function speak(text, btn){ if (!cap.tts) return; try { await cap.tts.speak(text.slice(0,2000), { language: vLang }); } catch(e){ if (e?.code === "not_granted" && btn) btn.remove(); } }
 async function askVoice(q){
   q = q.trim(); if (!q || vBusy) return; vBusy = true;
@@ -926,30 +1204,43 @@ function setupDictation(){
   const d = cap.dictation; if (!d) return;
   d.onPartial(({text}) => { if (!partialEl) partialEl = bubble(convo, "me partial", ""); partialEl.textContent = (finalText + " " + text).trim(); convo.scrollTop = convo.scrollHeight; });
   d.onFinal(({text}) => { finalText = (finalText + " " + text).trim(); if (partialEl) partialEl.textContent = finalText; });
-  d.onState(({state}) => {
-    const live = state === "listening"; $("#micBtn").classList.toggle("live", live); $("#micState").textContent = live ? "Listening… tap to send" : "Tap to speak";
-    if (!live && state !== "starting") { partialEl?.remove(); partialEl = null; if (finalText) { const q = finalText; finalText = ""; askVoice(q); } }
+  d.onState(({state, reason}) => {
+    const mic = $("#micBtn");
+    if (state === "starting") { mic.classList.add("live"); $("#micState").textContent = "Starting the microphone…"; return; }
+    if (state === "listening") { mic.classList.add("live"); $("#micState").textContent = `Listening in ${vL()[2]}… tap to send`; return; }
+    if (state === "finishing") { $("#micState").textContent = "Catching your last words…"; return; }
+    // idle: every word has arrived, so send the question now
+    mic.classList.remove("live"); partialEl?.remove(); partialEl = null;
+    if (finalText) { const q = finalText; finalText = ""; askVoice(q); }
+    if (reason === "unavailable") { if (dictLang && dictLang !== "en") noDictation.add(dictLang); else dictOff = true; renderVLangs(); }
+    else if (reason === "not_granted") { micDenied = true; micStatus(); }
+    else { micStatus();
+      if (reason === "rate_limited") $("#micNote").textContent = "Voice input is busy right now. Wait a moment and tap again.";
+      else if (reason === "upstream_error") $("#micNote").textContent = "The microphone or speech service stopped. Tap to try again, or type below."; }
   });
 }
 $("#micBtn").addEventListener("click", () => {
-  const d = cap.dictation; if (!d) return;
+  const d = cap.dictation; if (!d || noDictation.has(vLang)) return;
   if ($("#micBtn").classList.contains("live")) { d.stop().catch(()=>{}); return; }
-  cap.tts?.stop?.(); finalText = "";
-  d.start({ language: vLang }).catch(e => {
-    if (e?.code === "not_granted") { $("#micBtn").disabled = true; $("#micState").textContent = "Microphone access was declined"; $("#micNote").textContent = "You can still type your question."; }
-    else $("#micNote").textContent = "Couldn't start the microphone. Tap to try again, or type below.";
+  finalText = ""; dictLang = vLang;
+  d.start({ language: vLang }).catch(e => {   // must be the first call in the click, nothing awaited before it
+    $("#micBtn").classList.remove("live");
+    if (e?.code === "unavailable") { if (dictLang !== "en") noDictation.add(dictLang); else dictOff = true; renderVLangs(); }
+    else if (e?.code === "not_granted") { micDenied = true; micStatus(); }
+    else if (e?.code === "dismissed" || e?.code === "stopped") micStatus();
+    else { micStatus(); $("#micNote").textContent = "Couldn't start the microphone. Tap to try again, or type below."; }
   });
+  cap.tts?.stop?.().catch(() => {});
 });
 function refreshAvailability(){
   $("#scanBtn").hidden = !(cap.images && ingPhotos.length);
-  if (!cap.dictation) { $("#micBtn").disabled = true; $("#micState").textContent = "Voice input isn't available here"; $("#micNote").textContent = "Open this page in Chrome, Edge or the Claude desktop app to speak. You can still type below."; }
-  else { $("#micBtn").disabled = false; $("#micState").textContent = "Tap to speak"; }
+  micStatus();
 }
 
 /* ---------- Boot ---------- */
 applyTheme(); applyLang(uiLang); updSaved();
 renderMyIngs(); renderPantry();
-renderRecipes(D.LOCAL_RECIPES.map((r,i) => fromSmart({ ...r, id:"local"+i })), "Recipe ideas", "Example recipes for the sample ingredients above. Press Generate for your own.");
-renderFz(); renderLeftovers(); renderFzMine(); renderCuisine(); renderVLangs(); vIntro(); renderCare();
+
+renderLeftovers(); renderFzMine(); renderSrProfile(); renderVLangs(); vIntro();
 route(); refreshAvailability();
 })();
