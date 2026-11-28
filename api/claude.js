@@ -1,7 +1,8 @@
 // Sends the site's AI requests (recipes, chat, photo checks) to Google Gemini. The key stays on the server.
 // Set GEMINI_API_KEY in Vercel's Environment Variables; never put it in the page.
 // (The file keeps its name so the page's /api/claude address still works.)
-const MODELS = { quick: "gemini-2.5-flash-lite", default: "gemini-2.5-flash", complex: "gemini-2.5-flash" };
+// gemini-2.5-flash was retired for new users; these are models the project's key can call.
+const MODELS = { quick: "gemini-3.5-flash-lite", default: "gemini-3.8-flash", complex: "gemini-3.8-flash" };
 
 function parts(c) {
   if (typeof c === "string") return [{ text: c }];
@@ -26,7 +27,7 @@ module.exports = async (req, res) => {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: 2500 } })
+      body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: 8192 } })
     });
     const data = await r.json();
     if (!r.ok) {
