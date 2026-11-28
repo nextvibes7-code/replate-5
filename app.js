@@ -11,8 +11,38 @@ const uid = p => p + Math.random().toString(36).slice(2,9);
 
 /* ---------- Capabilities ---------- */
 const cap = { sample:null, dictation:null, tts:null, images:false };
+/* Text answers go to the server function /api/claude, which calls Gemini (key kept in Vercel).
+   Same interface the app used from window.claude: sample(input, {onText, images}) -> {text}; sample.json(); sample.limits(). */
+const blobToB64 = blob => new Promise((resolve, reject) => {
+  const fr = new FileReader();
+  fr.onload = () => resolve(String(fr.result).split(",")[1]);
+  fr.onerror = () => reject({ code:"image_rejected" });
+  fr.readAsDataURL(blob);
+});
+async function apiSample(input, opts = {}){
+  const msgs = (typeof input === "string" ? [{ role:"user", content:input }] : input).map(m => ({ role:m.role, content:m.content }));
+  if (opts.images?.length) {
+    const last = [...msgs].reverse().find(m => m.role === "user") || msgs[msgs.length - 1];
+    const imgs = await Promise.all(opts.images.map(async f => ({ type:"image", source:{ type:"base64", media_type:f.type || "image/jpeg", data:await blobToB64(f) } })));
+    last.content = [{ type:"text", text:String(last.content) }, ...imgs];
+  }
+  let r;
+  try { r = await fetch("/api/claude", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ messages:msgs }) }); }
+  catch { throw { code:"upstream_error" }; }
+  let data = {}; try { data = await r.json(); } catch {}
+  if (!r.ok) throw { code: data.code || "upstream_error" };
+  if (!data.text) throw { code:"empty_completion" };
+  opts.onText?.({ text:data.text });
+  return { text:data.text };
+}
+apiSample.json = async (prompt, opts = {}) => {
+  const { text } = await apiSample(prompt, opts);
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+  try { return JSON.parse(cleaned); } catch { throw { code:"invalid_json" }; }
+};
+apiSample.limits = async () => ({ images:true });
+cap.sample = apiSample; cap.images = true;
 if (window.claude?.use) {
-  window.claude.use("sample").then(async s => { cap.sample = s; if (s) { try { cap.images = !!(await s.limits())?.images; } catch {} } refreshAvailability(); });
   window.claude.use("dictation").then(d => { cap.dictation = d; setupDictation(); refreshAvailability(); });
   window.claude.use("tts").then(t => { cap.tts = t; });
 }
